@@ -5,10 +5,10 @@ This guide covers the math, physics, ECS, audio, and controller input packages i
 | Package | Purpose | Memory Model |
 | :--- | :--- | :--- |
 | [`hl_linalg`](../hl_linalg) | 2D/3D/4D vectors, `Mat3`/`Mat4`, quaternions, rays, planes, frustums, AABBs, and `F64` variants | `@[nogc]` `@[repr(C)]` value structs |
-| [`hl_physics`](../hl_physics) | 2D/3D collision shapes, sweeps, flat BVH, and sequential-impulse rigid-body worlds | `@[nogc]` shapes/queries; manual-free `Bvh`; GC worlds |
+| [`hl_physics`](../hl_physics) | 2D/3D collision shapes, sweeps, flat BVH, sequential-impulse rigid-body worlds, and optional GPU batched ray-sphere queries | `@[nogc]` shapes/queries; manual-free `Bvh`; GC worlds; optional `hlgpu` batch |
 | [`hl_ecs`](../hl_ecs) | Generational entities, sparse-set component stores, change ticks, queries, hierarchy, and scheduler | GC-managed stores; zero-GC `*_into` query slices |
 | [`hl_audio`](../hl_audio) | Sample DSP, WAV/QOA/FLAC codecs, biquad/delay/reverb, 3D spatial audio, ring buffer, mixer, OS sinks | `@[nogc]` DSP/spatial math; GC clips/mixer |
-| [`hl_gamepad`](../hl_gamepad) | Normalized gamepad state, deadzones, Linux `evdev`, Windows XInput probe, `GamepadManager` | GC manager; raw byte decoders |
+| [`hl_gamepad`](../hl_gamepad) | Normalized gamepad state, deadzones, Linux/FreeBSD `evdev`, Windows XInput probe, `GamepadManager` | GC manager; raw byte decoders |
 
 Each package can be pinned individually (`hlpkg pin hl_linalg`, then `import "hl_linalg" as la`) or imported through a monorepo pin (`hlpkg pin hllibs`, then `import "hllibs/hl_linalg" as la`).
 
@@ -57,6 +57,7 @@ end
 - **Flat BVH (`Bvh`):** `bvh_new`, `build`, `query_aabb`, `query_aabb_into`, `raycast`, `raycast_with`, `raycast_all_into`, and idempotent `destroy`.
 - **Rigid-Body Worlds:** `PhysicsWorld2D` (`RigidBody2D`) and `PhysicsWorld3D` (`RigidBody3D`) with static and dynamic bodies, collision layers/bitmasks, sensor/trigger overlap lists (`sensor_overlaps()`), automatic sleeping and waking (`wake()`, `set_sleeping()`), restitution with velocity threshold, Coulomb friction, and Baumgarte positional stabilization.
 - **3D Constraints & World Sweeps:** `DistanceJoint3D` (fixed or min/max range with compliance), `SpringJoint3D` (Hooke spring and damping), `HingeJoint3D` (anchor point and hinge axis alignment), and `PhysicsWorld3D.sweep_sphere` / `sweep_capsule`.
+- **Optional GPU Batched Raycasts (`hl_physics/gpu_batch`):** `PhysicsGpu` (`open_physics_gpu`, `raycast_spheres_batch`, `destroy`), `BatchRayHit`, and `kernel_ray_sphere_batch_f32_builder` built on `hlgpu` SPIR-V 1.3 for closest-hit ray-vs-sphere batches on Vulkan 1.1+ GPUs.
 
 ### Example
 
@@ -92,6 +93,7 @@ end
 - `Bvh` allocates its node, index, and AABB buffers via `Heap.alloc_slice`; call `bvh.destroy()` (or `defer bvh.destroy()`) when finished. `build()` frees prior buffers before rebuilding. BVH traversal uses a fixed 64-entry stack.
 - `PhysicsWorld2D` checks pairs with brute-force iteration and supports circles and `Obb2D` boxes.
 - `PhysicsWorld3D` uses BVH broadphase and discrete fixed-step integration without continuous collision detection (CCD). `PhysicsWorld3D.raycast` tests exact `Sphere`, `Obb3D`, and `Capsule3D` shapes while skipping sensor bodies. `PhysicsWorld3D.sweep_capsule` tests capsule-vs-capsule against the target's world AABB and uses exact sweeps for spheres and boxes.
+- `hl_physics/gpu_batch` depends on sibling `hlgpu` and requires a Vulkan 1.1+ compute driver (`open_physics_gpu()` returns `nil` when unavailable); GPU acceleration covers batched ray-sphere queries only.
 
 ---
 
@@ -164,7 +166,7 @@ end
 - **Ring Buffer & Mixer:** Thread-safe `AudioRing` (`write_frames`, `read_frames`, `read_frames_padded`, `peek_frames`, `skip_frames`, `clear`) and `AudioMixer` / `AudioVoice` (`add_clip`, `play`, `pause`, `stop`, `mix_interleaved_f32`, `mix_interleaved_s16`) with per-voice resampling.
 - **Output Sinks:**
   - Headless `NullAudioDevice` (`open_null`) for testing and offline rendering.
-  - Linux playback via `std/ffi`: PulseAudio (`libpulse-simple.so.0`) and ALSA (`libasound.so.2`, with S16 fallback).
+  - Linux and FreeBSD playback via `std/ffi`: PulseAudio (`libpulse-simple.so.0`) and ALSA (`libasound.so.2`, with S16 fallback), probing `/usr/local/lib/` candidates on FreeBSD alongside standard Linux paths.
   - Windows playback via `std/ffi`: `winmm.dll` (`waveOut*`).
 
 ### Example
@@ -193,7 +195,7 @@ end
 
 ### Limits and Behavior
 
-- **Probe-only OS backends:** PipeWire (`probe_pipewire` / `has_pipewire` checking `libpipewire-0.3.so.0`), Windows WASAPI (`probe_wasapi` checking `ole32.dll`/`mmdevapi.dll`), and macOS AudioToolbox (`probe_audiotoolbox` checking `AudioToolbox.framework/AudioToolbox`) are **probe-only**; native stream loop playback is not implemented for those three backends.
+- **Probe-only OS backends:** PipeWire (`probe_pipewire` / `has_pipewire` checking `libpipewire-0.3.so.0` on Linux and FreeBSD), Windows WASAPI (`probe_wasapi` checking `ole32.dll`/`mmdevapi.dll`), and macOS AudioToolbox (`probe_audiotoolbox` checking `AudioToolbox.framework/AudioToolbox`) are **probe-only**; native stream loop playback is not implemented for those three backends.
 - Missing OS audio libraries or stopped audio daemons return `Result.err(...)` without crashing.
 - `wav_decode` rejects compressed WAV formats.
 
@@ -201,12 +203,12 @@ end
 
 ## `hl_gamepad`
 
-`hl_gamepad` provides a normalized controller model, stick and trigger deadzone shaping, Linux `evdev` decoding, Windows XInput dynamic probing, and a multi-slot `GamepadManager`.
+`hl_gamepad` provides a normalized controller model, stick and trigger deadzone shaping, Linux and FreeBSD `evdev` decoding, Windows XInput dynamic probing, and a multi-slot `GamepadManager`.
 
 ### Key Features
 
 - **Controller State:** `GamepadButtons` enum and bitmask constants (`btn_a`, `btn_b`, `btn_x`, `btn_y`, `btn_lb`, `btn_rb`, `btn_back`, `btn_start`, `btn_guide`, `btn_ls`, `btn_rs`, `btn_dpad_up`/`down`/`left`/`right`), `GamepadState` (`lx`, `ly`, `rx`, `ry`, `lt`, `rt`, `buttons`, `prev_buttons`, `connected`, `vendor`, `product`, `name`), `is_down()`, `just_pressed()`, `just_released()`, and `DeadzoneConfig` (radial, axial, outer threshold, and trigger deadzones).
-- **Linux `evdev`:** Opens `/dev/input/event0..event31` (`O_RDONLY | O_NONBLOCK`), decodes 24-byte `struct input_event` records, queries device info via `EVIOCGNAME`/`EVIOCGID`/`EVIOCGABS`, normalizes axes with `AbsInfo`, maps buttons and `ABS_HAT0X`/`ABS_HAT0Y`, and builds 48-byte `ff_effect` rumble packets (`EVIOCSFF` / `FF_RUMBLE`).
+- **Linux and FreeBSD `evdev`:** Opens `/dev/input/event0..event31` (`O_RDONLY | O_NONBLOCK`) using platform-aware `errno`, `O_NONBLOCK`, `EAGAIN`, and `_IOC` constants, decodes 24-byte `struct input_event` records, queries device info via `EVIOCGNAME`/`EVIOCGID`/`EVIOCGABS`, normalizes axes with `AbsInfo`, maps buttons and `ABS_HAT0X`/`ABS_HAT0Y`, and builds 48-byte `ff_effect` rumble packets (`EVIOCSFF` / `FF_RUMBLE`).
 - **Windows XInput:** Dynamically probes `xinput1_4.dll` (falling back to `xinput9_1_1.dll`, `xinput9_1_0.dll`, `xinput1_3.dll`) via `std/ffi` (`XInputGetState`, `XInputSetState`), and decodes/encodes 16-byte `XINPUT_STATE` and 4-byte `XINPUT_VIBRATION` buffers on all platforms.
 - **`GamepadManager`:** Manages 1..16 slots (default 4) with `connect_virtual`, `feed_evdev_bytes`, `feed_xinput_bytes`, `poll`, `set_rumble`, `set_deadzone`, `set_abs_info`, and opt-in `scan_devices`.
 
@@ -231,5 +233,5 @@ end
 ### Limits and Behavior
 
 - Windows XInput dynamic loading is probe-only on Linux (missing DLLs return cleanly without crashing), while the 16-byte `XINPUT_STATE` and 4-byte `XINPUT_VIBRATION` packet encoders/decoders work on all platforms.
-- Linux `evdev` opens devices read-only (`O_RDONLY | O_NONBLOCK`) by default; writing hardware force-feedback rumble requires `O_RDWR | O_NONBLOCK` permissions on `/dev/input/event*`.
+- `evdev` on Linux and FreeBSD opens devices read-only (`O_RDONLY | O_NONBLOCK`) by default; writing hardware force-feedback rumble requires `O_RDWR | O_NONBLOCK` permissions on `/dev/input/event*`.
 - Raw `evdev` and XInput axes preserve hardware polarity (`min..max` mapped directly to `[-1.0, 1.0]`).

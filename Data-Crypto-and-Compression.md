@@ -130,13 +130,13 @@ Benchmark library and `hl-zbench` CLI for `hl_zip` and `hltensor`. Manual page: 
 ### Capabilities
 
 - Deterministic compression corpora (`make_text_corpus`, `make_elf_corpus`, `make_telemetry_corpus`, `make_random_corpus`, `read_corpus_file`) and `hlz` timing with `memcmp` round-trip verification (`run_bench`).
-- Synthetic tensor corpora (`make_bf16_dense_corpus`, `make_bf16_sparse_corpus`, `make_fp16_corpus`, `make_fp32_corpus`) and `hltensor` runners (`run_hlt1_bench`, `run_plane_hlz_bench`, `run_quant_matrix_suite`, `run_dram_gemv_suite`) covering `FP32`, `Q8_0`, `Q8_K`, `Q8_K_REP`, `Q4_0`, `Q4_K`, and `Q4_K_REP`.
+- Synthetic tensor corpora (`make_bf16_dense_corpus`, `make_bf16_sparse_corpus`, `make_fp16_corpus`, `make_fp32_corpus`) and `hltensor` runners (`run_hlt1_bench`, `run_plane_hlz_bench`, `run_quant_matrix_suite`, `run_dram_gemv_suite`, `run_gpu_tensor_suite`) covering CPU `FP32`, `Q8_0`, `Q8_K`, `Q8_K_REP`, `Q4_0`, `Q4_K`, and `Q4_K_REP` alongside VRAM-resident Vulkan `TensorGpu` `FP32`/`Q8_0`/`Q4_0` GEMV and register-tiled `FP32` GEMM (`GpuBenchRow`).
 - Worker-thread scaling sweeps (`--scaling`), `.safetensors` inspection/pack/eval checks, and side-by-side comparisons (`--vs`) against installed external tools (`zstd`, `lz4`, `gzip`, `bzip2`, `xz`).
 - Formatting and system helpers: `detect_cpus`, `parse_levels_arg`, `fmt_fixed1`, `fmt_fixed2`, `fmt_fixed4`, `fmt_pct`, `fmt_mbs`, `fmt_gbs`.
 
 ### Limits
 
-- Depends on sibling packages `hl_zip` and `hltensor`.
+- Depends on sibling packages `hl_zip`, `hltensor`, and `hlgpu` (Makefile supports both GNU Make and BSD Make). GPU rows in `--tensor` skip cleanly when no Vulkan 1.1+ compute device is available.
 - `--vs` comparisons require the corresponding external binaries (`zstd`, `lz4`, `gzip`, `bzip2`, `xz`) to be installed on `PATH`.
 
 ### CLI Installation and Usage

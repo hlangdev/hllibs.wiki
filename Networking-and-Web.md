@@ -4,7 +4,7 @@ This guide covers the event loop, WebSocket, HTTP web framework, Redis client, a
 
 | Package | Purpose | Transport / Runtime Notes |
 | :--- | :--- | :--- |
-| [`hlev`](../hlev) | Cross-platform `epoll` / IOCP event loop with H and C11 ABIs | `@[nogc]` core; standalone `libhlev.so`, `libhlev.a`, `hlev.dll`; IPv4 sockets |
+| [`hlev`](../hlev) | Cross-platform `epoll` / `kqueue` / IOCP event loop with H and C11 ABIs | `@[nogc]` core; standalone `libhlev.so`, `libhlev.a`, `hlev.dll`; IPv4 sockets |
 | [`hl_ws`](../hl_ws) | RFC 6455 / RFC 7692 WebSocket framing, `ws://`/`wss://` client, and server | Client supports TLS (`std/tls`); server is plain TCP only |
 | [`hl_web`](../hl_web) | HTTP/1.1 router, middleware, form/multipart parsing, static files, SSE, server | HTTP/1.1 plain TCP only (no server-side TLS) |
 | [`hl_redis`](../hl_redis) | Redis RESP2/RESP3 wire codec and TCP/TLS client with pipelining and pub/sub | Client supports TCP and client-side TLS 1.2/1.3 (`std/tls`) |
@@ -21,6 +21,7 @@ Each package can be pinned individually (`hlpkg pin hl_web`, then `import "hl_we
 ### Backends and Handles
 
 - **Linux:** `epoll` reactor, `eventfd` cross-thread wakeups, and `clock_gettime(CLOCK_MONOTONIC)` timers.
+- **FreeBSD & macOS:** `kqueue` reactor (`src/backend_bsd.hln`), self-pipe cross-thread wakeups, and monotonic timers.
 - **Windows:** I/O Completion Port (`CreateIoCompletionPort` / `PostQueuedCompletionStatus` / `GetQueuedCompletionStatus`) wakeups, `WSAPoll` socket readiness, and `QueryPerformanceCounter` timers.
 - **H API (`EventLoop`):** `open_loop()`, `run_default()`, `run_once()`, `run_nowait()`, `stop()`, `now_ms()`, `update_time()`, `is_alive()`, `close()`.
   - Handles: `Timer` (`start`, `stop`, `again`, `ref`, `unref`), `AsyncHandle` (`loop.async_wake(...)`), `PollHandle` (`loop.poll(fd)`), and `HookHandle` (`loop.idle()`, `loop.prepare()`, `loop.check()`).
@@ -204,7 +205,7 @@ end
 
 ## `hl_sqlite`
 
-`hl_sqlite` is a dynamic SQLite3 driver that loads the system SQLite shared library at runtime via `std/ffi` (`libsqlite3.so.0` / `libsqlite3.so` on Linux, `libsqlite3.dylib` on macOS, `sqlite3.dll` / `winsqlite3.dll` on Windows) without requiring `-lsqlite3` at link time.
+`hl_sqlite` is a dynamic SQLite3 driver that loads the system SQLite shared library at runtime via `std/ffi` (`libsqlite3.so.0` / `libsqlite3.so` on Linux, `/usr/local/lib/libsqlite3.so` on FreeBSD, `libsqlite3.dylib` on macOS, `sqlite3.dll` / `winsqlite3.dll` on Windows) without requiring `-lsqlite3` at link time.
 
 ### Key APIs
 

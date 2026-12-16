@@ -151,23 +151,24 @@ end
 
 ## `hltensor`
 
-Tensor compression, block and super-block quantization, SIMD-accelerated GEMV/GEMM kernels, streaming `.safetensors` / `HLTS` I/O, BPE tokenization, and CPU Transformer inference. Manual page: `man 3 hltensor`.
+Tensor compression, block and super-block quantization, CPU SIMD and Vulkan `TensorGpu` GEMV/GEMM kernels, streaming `.safetensors` / `HLTS` I/O, BPE tokenization, and Transformer inference. Manual page: `man 3 hltensor`.
 
 ### Modules
 
 | Import path | Key exports |
 | :--- | :--- |
-| `hltensor` | Unified public API re-exporting plane, quant, safetensors, tokenizer, weights, model, and sampler functions |
+| `hltensor` | Unified public API re-exporting plane, quant, gpu (`open_tensor_gpu`), safetensors, tokenizer, weights, model, and sampler functions |
 | `hltensor/plane`, `hltensor/tans` | `@[nogc]` `BF16`/`FP16`/`FP32` scalar and buffer conversions, byte-plane splitting (`bf16_split_forward`/`inverse`, `fp16_split_*`, `fp32_split_*`), `PlanePool`, and lossless `HLT1` packing (`bf16_pack_slice`, `fp16_pack_slice`, `fp32_pack_slice`, `hlt1_unpack_slice`) |
-| `hltensor/quant`, `hltensor/simd_x86`, `hltensor/simd_arm64` | `Q8_0`, `Q4_0`, `Q8_K`, `Q4_K`, and repacked (`Q8_K_REP`, `Q4_K_REP`) quantize/dequantize kernels, `MetricsAccum`, `compare_f32_tensors`, `QuantPool` (`quantize_dispatch`, `repack_dispatch`, `gemv_dispatch`, `gemm_dispatch`), and runtime x86_64 AVX2/AVX-512 VNNI + ARM64 NEON dispatch |
+| `hltensor/quant`, `hltensor/simd_x86`, `hltensor/simd_arm64` | `Q8_0`, `Q4_0`, `Q8_K`, `Q4_K`, and repacked (`Q8_K_REP`, `Q4_K_REP`) quantize/dequantize kernels, `MetricsAccum`, `compare_f32_tensors`, `QuantPool` (`quantize_dispatch`, `repack_dispatch`, `gemv_dispatch`, `gemm_dispatch`), and runtime x86_64 AVX2/AVX-512 VNNI + ARM64 NEON dispatch (Linux and FreeBSD, with BSD Make and GNU Make support) |
+| `hltensor/gpu` | Vulkan 1.1+ compute backend (`TensorGpu`, `GpuWeightBuffer`, `open_tensor_gpu`) built on `hlgpu` with VRAM-resident `FP32`, `Q8_0`, and `Q4_0` GEMV (`upload_weights_*`, `gemv_resident`, `gemv_f32`/`q8_0`/`q4_0` matching `quant.hln` block layouts with zero repacking), register-tiled `matmul_f32`, `batched_matmul_f32`, `rmsnorm`, `softmax`, `swiglu`, and `apply_rope` |
 | `hltensor/safetensors`, `hltensor/weights` | Streaming `inspect_safetensors_file`, `resolve_safetensors_shards`, `pack_safetensors_file`, `pack_safetensors_quant_file`, `unpack_safetensors_file`, `eval_safetensors_file`, `load_config_json`, `load_transformer_weights` |
 | `hltensor/tokenizer`, `hltensor/model`, `hltensor/sample` | `load_tokenizer_json`, `parse_tokenizer_json_str`, `BpeTokenizer`, `TransformerSession`, `new_transformer_session`, `new_sampler_config`, `format_chat_prompt`, `format_chat_followup`, `generate_from_session`, `run_transformer_eval_suite` |
 
 ### Limits
 
-- Inference and matrix kernels run on CPU only (x86_64 AVX2/AVX-512 VNNI, ARM64 NEON, or scalar fallback); there is no GPU compute backend.
+- `TensorGpu` (`hltensor/gpu`) accelerates standalone `FP32`/`Q8_0`/`Q4_0` GEMV, `FP32` GEMM, batched GEMM, RMSNorm, Softmax, SwiGLU, and RoPE on Vulkan 1.1+ GPUs via sibling `hlgpu` (returning `nil` from `open_tensor_gpu()` when no compute device is present); full `TransformerSession` CLI generation still runs on CPU (x86_64 AVX2/AVX-512 VNNI, ARM64 NEON, or scalar fallback).
 - The CLI KV-cache defaults to `min(model_max, 4096)` tokens unless overridden with `--ctx <N>`.
-- Cross-codec and cold-DRAM matrix benchmarks live in sibling package `hl_zbench` (`hl-zbench --tensor`).
+- Cross-codec, cold-DRAM CPU, and Vulkan `TensorGpu` matrix benchmarks live in sibling package `hl_zbench` (`hl-zbench --tensor`).
 
 ### Library Example
 
