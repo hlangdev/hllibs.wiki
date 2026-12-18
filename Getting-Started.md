@@ -4,8 +4,8 @@ This guide covers installing packages from `hllibs`, importing them in H program
 
 ## Prerequisites
 
-- The [H toolchain](https://github.com/buntatoes/h-lang) (`hlc` and `hlpkg`, `v0.4.2+` recommended for the full collection including `hlgpu` and GPU compute modules).
-- Most packages are pure H with no link-time C dependencies. Certain platform backends dynamically load system shared libraries at runtime via `std/ffi` (for example `libX11.so.6`, `libfreetype.so.6`, `libvulkan.so.1` / MoltenVK, `libsqlite3`, including FreeBSD `/usr/local/lib/` lookup paths, or Windows `user32.dll` / `gdi32.dll` / `vulkan-1.dll` / `sqlite3.dll`).
+- The [H toolchain](https://github.com/buntatoes/h-lang) (`hlc`, `hlpkg`, and `hlcheck`, `v0.5.0+` recommended for the full 31-package collection).
+- Most packages are pure H with no link-time C dependencies. Certain platform backends dynamically load system shared libraries at runtime via `std/ffi` (for example `libX11.so.6`, `libfreetype.so.6`, `libvulkan.so.1` / MoltenVK, `libsqlite3`, including FreeBSD `/usr/local/lib/` lookup paths; macOS `AppKit.framework` / `CoreGraphics.framework` / `IOKit.framework`; or Windows `user32.dll` / `gdi32.dll` / `vulkan-1.dll` / `sqlite3.dll`).
 - Packages with optional Vulkan compute backends (`hlgpu`, `hltensor/gpu`, `hlgraphics/vk_compute_interop`, `hlshaders/gpu_sim`, `hlflock`, `hl_image/gpu_ops`, `hl_physics/gpu_batch`) require a Vulkan 1.1+ compute driver at runtime for live GPU dispatches; offline tests and CPU paths still run when no Vulkan driver is present.
 - Top-level and per-package Makefiles are compatible with both GNU Make and BSD Make.
 
@@ -35,11 +35,13 @@ Or import a specific submodule when a package exposes submodules:
 ```hln
 import "hlwin/window"
 import "hlgraphics/canvas"
+import "hl_nogc_io/io_nogc" as io_ng
+import "hl_nogc_io/parse_nogc" as pn
 ```
 
 ### 2. Pin the whole `hllibs` repository
 
-To make all 30 packages available under a single dependency:
+To make all 31 packages available under a single dependency:
 
 ```sh
 hlpkg pin hllibs
@@ -85,7 +87,8 @@ A few packages depend on sibling packages inside `hllibs` (for example, `hlgui` 
 From the root of a `hllibs` checkout:
 
 ```sh
-make test     # run every package's test suite
+hlcheck .     # run static hygiene checks across the repository
+make test     # run every package's test suite (31 packages)
 make test-c   # build libhlev.so / libhlev.a and run C11 smoke tests against hlev/include/hlev.h
 make clean    # remove build/ directories across all packages
 ```
@@ -95,7 +98,10 @@ To test a single package:
 ```sh
 make -C hl_image test
 make -C hlgui test
+make -C hl_nogc_io build test   # verifies --no-gc compilation and test suite
 ```
+
+For OS-specific packages (`hlev`, `hlwin`, `hl_datetime`, `hl_gamepad`, `hl_tui`, `hl_sqlite`, `hl_audio`, `hl_nogc_io`), CI also cross-compiles object files for `x86_64-unknown-freebsd`, `aarch64-apple-darwin`, and `x86_64-pc-windows-msvc` with `hlc -c --target <triple> -I <pkg>/src <pkg>/src/lib.hln`, and runs native `hlc.exe test` checks on Windows. See [CONTRIBUTING.md](https://github.com/buntatoes/hllibs/blob/main/CONTRIBUTING.md) for local verification and contribution guidelines.
 
 ## CLI Tools and C ABI Targets
 

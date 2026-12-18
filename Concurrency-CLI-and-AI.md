@@ -15,27 +15,30 @@ Each package can be pinned on its own (`hlpkg pin <pkg>`) and imported as `"<pkg
 
 ## `hl_pool`
 
-Thread pool, synchronization primitives, channels, futures, and lexical structured concurrency built on `std/thread`, `std/sync`, and `std/cpu`. Manual page: `man 3 hl_pool`.
+Thread pool, synchronization primitives, channels, futures, structured concurrency, typed parallel combinators, and delayed task scheduling built on `std/thread`, `std/sync`, and `std/cpu`. Manual page: `man 3 hl_pool`.
 
 ### Primitives and API (`import "hl_pool" as pool`)
 
 - **Synchronization:**
-  - `WaitGroup`: `add`, `done`, `count_value`, `wait`, `destroy`.
+  - `WaitGroup`: `add`, `done`, `count_value`, `wait`, `wait_timeout_ms`, `destroy`.
   - `Barrier`: generation-based cyclic barrier returning `true` for one leader thread per phase.
-  - `Once`: atomic fast-path (`0/1/2` state) with mutex-serialized single initialization.
+  - `Once`: atomic fast-path (`0/1/2` state) with mutex-serialized single initialization and `@[nogc]` `is_done` / `state_value`.
   - `RwLock`: writer-fair readers-writer lock (`read_lock`, `try_read_lock`, `read_unlock`, `write_lock`, `try_write_lock`, `write_unlock`, `destroy`).
-  - `Semaphore`: counting semaphore (`acquire`, `try_acquire`, `release`, `available`, `close`, `destroy`).
-  - `Latch`: one-shot countdown latch (`count_down`, `wait`, `arrive_and_wait`, `remaining`, `try_wait`, `destroy`).
+  - `Semaphore`: counting semaphore (`acquire`, `acquire_many`, `try_acquire`, `try_acquire_many`, `try_acquire_timeout_ms`, `try_acquire_many_timeout_ms`, `release`, `release_many`, `available`, `close`, `destroy`).
+  - `Latch`: one-shot countdown latch (`count_down`, `count_down_n`, `wait`, `wait_timeout_ms`, `arrive_and_wait`, `remaining`, `try_wait`, `destroy`).
+  - `AtomicFlag`: `@[nogc]` lock-free boolean flag (`atomic_flag_new`, `is_set`, `set`, `clear`, `test_and_set`).
 - **Communication and Tasks:**
-  - `Channel[T]`: bounded MPMC channel (`send`, `try_send`, `recv`, `try_recv`, `close`, `destroy`).
-  - `Future[T]`: async task handle (`await_opt`, `await_or`, `try_get`, `is_done`, `destroy`) returned by `submit_future`.
-  - `CancelToken` and `TaskScope`: lexical structured concurrency via `tp.scope do |sc| ... end` and `scope_with(tp) do |sc| ... end`, joining child tasks on scope exit and propagating shared cancellation.
-- **Worker Pool:**
-  - `ThreadPool`: worker threads auto-sized from `cpu.logical_count()` when `0` is passed, plus `submit`, `parallel_for`, `parallel_map`, `parallel_reduce`, `scope`, `wait_idle`, `worker_count`, and idempotent `shutdown`.
+  - `Channel[T]`: bounded MPMC channel (`send`, `try_send`, `try_send_timeout_ms`, `recv`, `try_recv`, `try_recv_timeout_ms`, `close`, `destroy`).
+  - `Future[T]`: async task handle (`complete`, `cancel`, `await_opt`, `await_or`, `await_timeout_ms`, `try_get`, `is_done`, `destroy`) returned by `submit_future` and `submit_result`.
+  - `CancelToken` and `TaskScope`: lexical structured concurrency via `tp.scope do |sc| ... end` and `scope_with(tp) do |sc| ... end`, joining child tasks on scope exit and propagating shared cancellation, plus monotonic deadline tokens (`cancel_token_with_timeout_ms`, `with_timeout_ms`, `cancel_after_ms`, `remaining_ms`, `@[nogc]` `is_cancelled`).
+- **Worker Pool, Combinators, and Scheduler:**
+  - `ThreadPool` & `ThreadPoolConfig`: worker threads auto-sized from `cpu.logical_count()` when `0` is passed, optional bounded-queue backpressure (`pool_with_config`, `max_queue`), `submit`, `try_submit`, `try_submit_timeout_ms`, `parallel_for`, `scope`, `wait_idle`, `queued_count`, `worker_count`, and idempotent `shutdown`.
+  - Typed parallel combinators: `submit_future`, `submit_result`, `parallel_map`, `parallel_map_array`, `parallel_reduce`, `parallel_reduce_slice`, `parallel_reduce_array`, `parallel_filter`, `parallel_filter_array`, `future_all`, `future_all_timeout_ms`, and `future_any`.
+  - `ScheduledExecutor`: min-heap delayed and periodic task scheduler (`schedule_after_ms`, `schedule_periodic_ms`, `cancel_task`, `pending_count`, `shutdown`).
 
 ### Limits
 
-- Synchronization primitives (`WaitGroup`, `Barrier`, `RwLock`, `Semaphore`, `Latch`, `Channel[T]`, `Future[T]`) wrap OS mutexes/condvars and require calling `.destroy()` (or `tp.shutdown()` for `ThreadPool`) when finished to release native handles.
+- Synchronization primitives (`WaitGroup`, `Barrier`, `RwLock`, `Semaphore`, `Latch`, `Channel[T]`, `Future[T]`) wrap OS mutexes/condvars and require calling `.destroy()` (or `.shutdown()` for `ThreadPool` and `ScheduledExecutor`) when finished to release native handles.
 - `ThreadPool` runs OS threads (not green/async coroutines); blocking I/O inside a worker occupies that thread until it completes.
 
 ### Example
@@ -44,13 +47,14 @@ Thread pool, synchronization primitives, channels, futures, and lexical structur
 import "hl_pool" as pool
 
 def example() -> Void
-  tp = pool.ThreadPool.new(4)
+  tp = pool.pool_with_config(pool.ThreadPoolConfig.new(4, 64))
   defer tp.shutdown()
 
-  tp.parallel_for(1000, 100, fn(s: Usize, e: Usize) -> Void do
-    _ = s
-    _ = e
+  fut = pool.submit_result[I64](tp, fn() -> I64 do
+    6 * 7
   end)
+  defer fut.destroy()
+  _ = fut.await_timeout_ms(100)
 
   _ = tp.scope do |sc|
     _ = sc.spawn(fn(tok: CancelToken) -> Void do
@@ -66,21 +70,22 @@ end
 
 ## `hl_cli`
 
-Declarative command-line parser for flags, typed options, positionals, nested subcommands, generated `--help`/`--version` output, and shell completion scripts. Manual page: `man 3 hl_cli`.
+Declarative command-line parser for flags, typed options, validation constraints, positionals, nested subcommands, precedence-aware config/env defaults, generated `--help`/`--version` output, shell completions, man pages, and Markdown help. Manual page: `man 3 hl_cli`.
 
 ### Capabilities (`import "hl_cli" as cli`)
 
-- **Builders (`CliApp`, `Subcommand`, `ArgDef`):**
-  - Flags: `flag` (boolean) and `count_flag` (repeatable counted flags like `-vvv`).
-  - Options: `opt`, `multi_opt` (repeatable), `i64_opt`, `f64_opt`, `choice_opt`, plus `ArgDef` modifiers (`with_choices`, `with_hidden`, `with_alias`, `with_multiple`).
-  - Positionals and subcommands: `positional`, `rest_positional`, `add_subcommand`.
-- **Parsing syntax:**
+- **Builders (`CliApp`, `Subcommand`, `ArgDef`, `ArgGroup`):**
+  - Flags: `flag`, `global_flag`, and `count_flag` (repeatable counted flags like `-vvv`).
+  - Options: `opt`, `global_opt`, `multi_opt`, `i64_opt`, `f64_opt`, `choice_opt`, and `add_arg` with constructors (`flag_arg`, `count_arg`, `opt_arg`, `multi_opt_arg`, `i64_arg`, `f64_arg`, `choice_arg`, `pos_arg`, `rest_pos_arg`).
+  - `ArgDef` modifiers: `with_i64_range`, `with_f64_range`, `with_delimiter`, `with_default_missing`, `with_value_name`, `with_choices`, `with_hidden`, `with_alias`, `with_multiple`, and `with_global`.
+  - Positionals, constraints, and subcommands: `positional`, `rest_positional`, `conflicts_with`, `requires_arg`, `add_group` (`ArgGroup` mutually exclusive and/or required groups), and `add_subcommand`.
+- **Parsing syntax and precedence:**
   - Flags: `-v`, `-vvv`, `--verbose`, `--flag=true`, `--flag=false`, and bundled short flags (`-vh`).
-  - Options: `--port 8080`, `--port=8080`, `-p 8080`, `-p=8080`, `-p8080`.
-  - End-of-options `--`, required-argument checks, defaults, environment variable fallbacks, and edit-distance typo suggestions for unknown options and subcommands.
+  - Options: `--port 8080`, `--port=8080`, `-p 8080`, `-p=8080`, `-p8080`, plus delimited values and `--flag` default-when-missing values.
+  - End-of-options `--`, required-argument checks, defaults, environment variable fallbacks, `parse_with_defaults(argv, config_defaults)` enforcing **CLI > Environment > Config defaults > Built-in default**, and edit-distance typo suggestions for unknown options and subcommands.
 - **Matching and output:**
-  - `parse`, `parse_from`, `parse_env`, `format_help`, `format_version`, and `render_completions` (bash, zsh, fish).
-  - `CliMatches` accessors: `get_flag`, `get_count`, `get_str`, `get_strs`, `get_str_or`, `get_i64`, `get_i64_or`, `get_f64`, `get_f64_or`, `positionals`, `subcommand`, `sub_matches`, `subcommand_matches`, `is_help`, `is_version`.
+  - `parse`, `parse_from`, `parse_env`, `parse_with_defaults`, `format_help`, `format_version`, `render_completions` (bash, zsh, fish), `render_manpage` (troff `man(1)`), and `render_markdown_help` (GFM Markdown).
+  - `CliMatches` accessors: `get_flag`, `get_count`, `get_str`, `get_strs`, `get_str_or`, `get_i64`, `get_i64_or`, `get_u64`, `get_u64_or`, `get_f64`, `get_f64_or`, `get_bool_or`, `is_present`, `positionals`, `subcommand`, `sub_matches`, `subcommand_matches`, `is_help`, `is_version`.
 
 ### Limits
 
@@ -90,13 +95,18 @@ Declarative command-line parser for flags, typed options, positionals, nested su
 
 ```hln
 import "hl_cli" as cli
+import "std/map" as map
 import "std/result" as result
 
 def example(argv: Array[String]) -> Void
   app = cli.CliApp.new("srv", "1.0.0", "HTTP server")
-  app.flag("verbose", "v", "verbose", "Verbose logging")
-  app.i64_opt("port", "p", "port", "Listen port", "8080", "SRV_PORT")
-  match app.parse(argv)
+  app.global_flag("verbose", "v", "verbose", "Verbose logging")
+  app.add_arg(cli.i64_arg("port", "p", "port", "Listen port", "8080", "SRV_PORT").with_i64_range(1, 65535))
+
+  cfg = map.Map[String, String].new()
+  cfg.set("port", "9000")
+
+  match app.parse_with_defaults(argv, cfg)
   when .ok(m)
     if m.is_help()
       puts(m.help_text)
@@ -104,7 +114,7 @@ def example(argv: Array[String]) -> Void
       puts(m.version_text)
     else
       _ = m.get_flag("verbose")
-      _ = m.get_i64("port")
+      _ = m.get_u64_or("port", 8080)
     end
   when .err(msg)
     puts(msg)
@@ -116,18 +126,19 @@ end
 
 ## `hl_datetime`
 
-Proleptic Gregorian calendar dates, fixed-offset datetimes, durations, RFC 3339, ISO 8601 durations, and RFC 9110 HTTP dates. Manual page: `man 3 hl_datetime`.
+Proleptic Gregorian calendar dates, fixed-offset and IANA/TZif datetimes, durations, date/datetime ranges, RFC 3339, RFC 2822, RFC 9110 HTTP dates, ISO 8601 durations, and strftime/strptime patterns. Manual page: `man 3 hl_datetime`.
 
 ### Capabilities (`import "hl_datetime" as dt`)
 
-- **Types:** `Date`, `TimeOfDay`, `DateTime` (with `offset_sec: I32`), `Duration`, `IsoWeek`, and `@[repr(I32)]` `Weekday` (`0` = Sunday .. `6` = Saturday). `Date`, `TimeOfDay`, `DateTime`, and `Duration` support `==`, `<`, `<=`, `>`, `>=`, and `compare`; `Duration` supports arithmetic operators.
-- **Validated constructors:** `make_date`, `make_time`, `make_datetime`, `datetime_from_parts`, `duration_ms`, `duration_seconds`, `duration_minutes`, `duration_hours`, `duration_days`.
-- **`@[nogc]` calendar and timestamp math:** `is_leap_year`, `days_in_month`, `weekday`, `datetime_weekday`, `day_of_year`, `iso_week`, `from_unix_ms`, `to_unix_ms`, `to_utc`, `with_offset`, `add_seconds`, `add_days`, `add_days_date`, `add_months`, `add_months_date`, `add_years`, `add_duration`, `diff`, `now_utc`.
-- **Text codecs:** `parse_date`, `parse_time`, `parse_rfc3339`, `format_rfc3339` (`Z`, `+HH:MM`, `-HH:MM`, optional fractional milliseconds), `parse_http_date` (IMF-fixdate, RFC 850, ANSI C asctime), `format_http_date` (RFC 9110 IMF-fixdate), `parse_iso_duration`, and `format_iso_duration`.
+- **Types:** `Date`, `TimeOfDay`, `DateTime` (with `offset_sec: I32`), `Duration`, `IsoWeek`, `DateRange`, `DateTimeRange`, `TimeZone`, `TzInfo`, `PosixTzRule`, and `@[repr(I32)]` `Weekday` (`0` = Sunday .. `6` = Saturday). `Date`, `TimeOfDay`, `DateTime`, and `Duration` support `==`, `<`, `<=`, `>`, `>=`, and `compare`; `Duration` supports arithmetic operators.
+- **Validated constructors:** `make_date`, `make_time`, `make_datetime`, `datetime_from_parts`, `from_iso_week`, `duration_ms`, `duration_seconds`, `duration_minutes`, `duration_hours`, `duration_days`.
+- **`@[nogc]` calendar and timestamp math:** `is_leap_year`, `days_in_month`, `weekday`, `datetime_weekday`, `day_of_year`, `iso_week`, `nth_weekday_of_month`, `last_weekday_of_month`, `add_business_days`, `business_days_between`, `start_of_week`, `end_of_week`, `start_of_year`, `end_of_year`, `from_unix_ms`, `to_unix_ms`, `from_unix_ns`, `to_unix_ns`, `to_utc`, `with_offset`, `add_seconds`, `add_days`, `add_days_date`, `add_months`, `add_months_date`, `add_years`, `add_duration`, `diff`, `now_utc`.
+- **Timezones (`hl_datetime/tzif`, re-exported):** RFC 8536 TZif v1–v4 binary parser (`parse_tzif`), POSIX TZ rule parser and evaluator (`parse_posix_tz`, including negative DST and southern-hemisphere rules), host zoneinfo loader (`load_timezone` checking `/usr/share/zoneinfo/` and `/var/db/timezone/zoneinfo/` with fallback to 52 bundled static IANA zones via `builtin_timezone` / `builtin_timezone_names`), and conversion/query APIs (`offset_at`, `is_dst_at`, `abbr_at`, `to_timezone`, `from_local_in_timezone`).
+- **Text codecs (`hl_datetime/format`, re-exported):** `parse_date`, `parse_time`, `parse_rfc3339`, `format_rfc3339` (`Z`, `+HH:MM`, `-HH:MM`, optional fractional milliseconds), `parse_rfc2822`, `format_rfc2822`, `parse_http_date` (IMF-fixdate, RFC 850, ANSI C asctime), `format_http_date` (RFC 9110 IMF-fixdate), `format_pattern`, `parse_pattern`, `parse_iso_duration`, `format_iso_duration`, and `format_human_duration`.
 
 ### Limits
 
-- Timezones use fixed numeric offsets (`offset_sec` in `-86399..86399`); IANA named timezones and DST rules are not supported.
+- `load_timezone` reads system TZif files when available and falls back offline to the 52 bundled IANA zones; unknown zone names return `Result.err(...)`.
 - Leap-second `:60` values are rejected.
 
 ### Example
@@ -140,7 +151,13 @@ def example() -> Void
   match dt.parse_rfc3339("2026-03-15T14:30:00+05:30")
   when .ok(t)
     _ = dt.to_utc(t)
-    _ = dt.format_http_date(t)
+    _ = dt.format_rfc2822(t)
+    match dt.load_timezone("America/New_York")
+    when .ok(ny)
+      _ = dt.to_timezone(t, ny)
+    when .err(_)
+      _ = 0
+    end
   when .err(msg)
     puts(msg)
   end

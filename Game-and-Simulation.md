@@ -8,7 +8,7 @@ This guide covers the math, physics, ECS, audio, and controller input packages i
 | [`hl_physics`](../hl_physics) | 2D/3D collision shapes, sweeps, flat BVH, sequential-impulse rigid-body worlds, and optional GPU batched ray-sphere queries | `@[nogc]` shapes/queries; manual-free `Bvh`; GC worlds; optional `hlgpu` batch |
 | [`hl_ecs`](../hl_ecs) | Generational entities, sparse-set component stores, change ticks, queries, hierarchy, and scheduler | GC-managed stores; zero-GC `*_into` query slices |
 | [`hl_audio`](../hl_audio) | Sample DSP, WAV/QOA/FLAC codecs, biquad/delay/reverb, 3D spatial audio, ring buffer, mixer, OS sinks | `@[nogc]` DSP/spatial math; GC clips/mixer |
-| [`hl_gamepad`](../hl_gamepad) | Normalized gamepad state, deadzones, Linux/FreeBSD `evdev`, Windows XInput probe, `GamepadManager` | GC manager; raw byte decoders |
+| [`hl_gamepad`](../hl_gamepad) | Normalized gamepad state with IMU/battery, SDL2/3 `gamecontrollerdb.txt` mappings, USB HID decoders, Linux/FreeBSD `evdev`, Windows XInput & macOS IOKit probes, `InputMap`, `GamepadManager` | `@[nogc]` deadzones & USB HID decoders; GC manager/actions |
 
 Each package can be pinned individually (`hlpkg pin hl_linalg`, then `import "hl_linalg" as la`) or imported through a monorepo pin (`hlpkg pin hllibs`, then `import "hllibs/hl_linalg" as la`).
 
@@ -203,14 +203,17 @@ end
 
 ## `hl_gamepad`
 
-`hl_gamepad` provides a normalized controller model, stick and trigger deadzone shaping, Linux and FreeBSD `evdev` decoding, Windows XInput dynamic probing, and a multi-slot `GamepadManager`.
+`hl_gamepad` provides a normalized controller model with IMU and battery telemetry, stick and trigger deadzone shaping, SDL2/3 `gamecontrollerdb.txt` controller mapping, portable `@[nogc]` USB HID report decoders, Linux and FreeBSD `evdev` support, Windows XInput and macOS IOKit dynamic probing, an action/chord/repeat `InputMap`, and a multi-slot `GamepadManager`.
 
 ### Key Features
 
-- **Controller State:** `GamepadButtons` enum and bitmask constants (`btn_a`, `btn_b`, `btn_x`, `btn_y`, `btn_lb`, `btn_rb`, `btn_back`, `btn_start`, `btn_guide`, `btn_ls`, `btn_rs`, `btn_dpad_up`/`down`/`left`/`right`), `GamepadState` (`lx`, `ly`, `rx`, `ry`, `lt`, `rt`, `buttons`, `prev_buttons`, `connected`, `vendor`, `product`, `name`), `is_down()`, `just_pressed()`, `just_released()`, and `DeadzoneConfig` (radial, axial, outer threshold, and trigger deadzones).
-- **Linux and FreeBSD `evdev`:** Opens `/dev/input/event0..event31` (`O_RDONLY | O_NONBLOCK`) using platform-aware `errno`, `O_NONBLOCK`, `EAGAIN`, and `_IOC` constants, decodes 24-byte `struct input_event` records, queries device info via `EVIOCGNAME`/`EVIOCGID`/`EVIOCGABS`, normalizes axes with `AbsInfo`, maps buttons and `ABS_HAT0X`/`ABS_HAT0Y`, and builds 48-byte `ff_effect` rumble packets (`EVIOCSFF` / `FF_RUMBLE`).
-- **Windows XInput:** Dynamically probes `xinput1_4.dll` (falling back to `xinput9_1_1.dll`, `xinput9_1_0.dll`, `xinput1_3.dll`) via `std/ffi` (`XInputGetState`, `XInputSetState`), and decodes/encodes 16-byte `XINPUT_STATE` and 4-byte `XINPUT_VIBRATION` buffers on all platforms.
-- **`GamepadManager`:** Manages 1..16 slots (default 4) with `connect_virtual`, `feed_evdev_bytes`, `feed_xinput_bytes`, `poll`, `set_rumble`, `set_deadzone`, `set_abs_info`, and opt-in `scan_devices`.
+- **Controller State (`hl_gamepad/state`, `hl_gamepad/buttons`):** `GamepadButtons` enum and bitmask constants (`btn_a`, `btn_b`, `btn_x`, `btn_y`, `btn_lb`, `btn_rb`, `btn_back`, `btn_start`, `btn_guide`, `btn_ls`, `btn_rs`, `btn_dpad_up`/`down`/`left`/`right`), `GamepadState` (`lx`, `ly`, `rx`, `ry`, `lt`, `rt`, `buttons`, `prev_buttons`, `connected`, `vendor`, `product`, `name`, 6-axis IMU `gyro_x`/`y`/`z` in rad/s and `accel_x`/`y`/`z` in g, `has_imu`, `battery_pct`, `charging`), `is_down()`, `just_pressed()`, `just_released()`, and `@[nogc]` `DeadzoneConfig` (radial, axial, outer threshold, and trigger deadzones).
+- **SDL2/3 `gamecontrollerdb.txt` Mapping (`hl_gamepad/mapping`):** `sdl_guid_from_ids()`, `parse_mapping_line()` supporting buttons (`bN`), axes (`aN`, `aN~`, `+aN`, `aN-`), hats (`hN.M`), and `platform:` tags, `MappingDb` / `mapping_db_with_builtins()` pre-loaded with 27 built-in mappings across Linux, Windows, and macOS (Xbox 360, Xbox One/Series, DualShock 4 v1/v2, DualSense, Nintendo Switch Pro, Steam Deck, and 8BitDo Pro 2), plus `@[nogc]` `apply_raw_state()`.
+- **USB HID Decoders & macOS IOKit Probe (`hl_gamepad/hid_macos`):** Portable `@[nogc]` decoders for generic 8-byte USB HID gamepads (`decode_hid_generic_report`), 64-byte Sony DualSense USB report `0x01` (`decode_dualsense_usb_report`), and 64-byte Sony DualShock 4 USB report `0x01` (`decode_dualshock4_usb_report`) including gyro, accelerometer, and battery/charging telemetry, plus dynamic `dlopen`-based `probe_macos_iokit()` under `@[cfg(macos)]`.
+- **Action, Chord & Repeat Mapping (`hl_gamepad/actions`):** `InputMap`, `ActionBinding`, and `ActionState` for binding named actions to single buttons (`bind_button`), multi-button chords (`bind_chord`), trigger thresholds (`bind_trigger`), or directional stick axes, with `update(state, dt_ms)` tracking `active`, `just_pressed`, `just_released`, `repeated` (configurable delay/interval), `held_ms`, and analog `value`.
+- **Linux and FreeBSD `evdev` (`hl_gamepad/evdev_linux`):** Opens `/dev/input/event0..event31` (`O_RDONLY | O_NONBLOCK`) using platform-aware `errno`, `O_NONBLOCK`, `EAGAIN`, and `_IOC` constants, decodes 24-byte `struct input_event` records, queries device info via `EVIOCGNAME`/`EVIOCGID`/`EVIOCGABS`, normalizes axes with `AbsInfo`, maps buttons and `ABS_HAT0X`/`ABS_HAT0Y`, and builds 48-byte `ff_effect` rumble packets (`EVIOCSFF` / `FF_RUMBLE`).
+- **Windows XInput (`hl_gamepad/xinput_win`):** Dynamically probes `xinput1_4.dll` (falling back to `xinput9_1_1.dll`, `xinput9_1_0.dll`, `xinput1_3.dll`) via `std/ffi` (`XInputGetState`, `XInputSetState`), and decodes/encodes 16-byte `XINPUT_STATE` and 4-byte `XINPUT_VIBRATION` buffers on all platforms.
+- **`GamepadManager`:** Manages 1..16 slots (default 4) with `connect_virtual`, `feed_evdev_bytes`, `feed_xinput_bytes`, `feed_hid_report`, `mapping_db`, `poll`, `set_rumble`, `set_deadzone`, `set_abs_info`, and opt-in `scan_devices`.
 
 ### Example
 
@@ -221,10 +224,15 @@ def poll_virtual_pad() -> Void
   mgr = gp.GamepadManager.new(4)
   defer mgr.close()
 
+  imap = gp.InputMap.new(350, 80)
+  imap.bind_button("jump", gp.btn_a)
+  imap.bind_chord("special", gp.btn_lb | gp.btn_rb)
+
   _ = mgr.connect_virtual(0, "Virtual Pad", 0x045E, 0x028E)
   mgr.poll()
   st = mgr.state(0)
-  if st.just_pressed(gp.btn_a)
+  imap.update(st, 16)
+  if imap.just_pressed("jump")
     _ = mgr.set_rumble(0, 0.5.to_f32, 0.25.to_f32, 200)
   end
 end
@@ -232,6 +240,6 @@ end
 
 ### Limits and Behavior
 
-- Windows XInput dynamic loading is probe-only on Linux (missing DLLs return cleanly without crashing), while the 16-byte `XINPUT_STATE` and 4-byte `XINPUT_VIBRATION` packet encoders/decoders work on all platforms.
+- Windows XInput dynamic loading is probe-only on non-Windows hosts, and macOS IOKit (`probe_macos_iokit`) is dynamic probe-only; the 16-byte `XINPUT_STATE`, 4-byte `XINPUT_VIBRATION`, and `@[nogc]` USB HID report decoders work on all platforms.
 - `evdev` on Linux and FreeBSD opens devices read-only (`O_RDONLY | O_NONBLOCK`) by default; writing hardware force-feedback rumble requires `O_RDWR | O_NONBLOCK` permissions on `/dev/input/event*`.
 - Raw `evdev` and XInput axes preserve hardware polarity (`min..max` mapped directly to `[-1.0, 1.0]`).

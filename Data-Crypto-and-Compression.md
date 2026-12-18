@@ -18,13 +18,13 @@ Each package can be pinned on its own (`hlpkg pin <pkg>`) and imported as `"<pkg
 
 ## `hl_crypto`
 
-Pure-H cryptographic primitives covering hashes, MACs, KDFs, AEAD ciphers, key exchange, digital signatures, and OS CSPRNG helpers (`std/rand`). Manual page: `man 3 hl_crypto`.
+Pure-H cryptographic primitives covering hashes, MACs, KDFs, AEAD ciphers, classical and post-quantum key exchange/KEMs, classical and post-quantum digital signatures, and OS CSPRNG helpers (`std/rand`). Manual page: `man 3 hl_crypto`.
 
 ### Modules
 
 | Import path | Key exports |
 | :--- | :--- |
-| `hl_crypto` | Top-level re-exports plus `random_bytes`, `random_key32`, `random_nonce12`, `random_nonce24`, `constant_time_eq` |
+| `hl_crypto` | Top-level re-exports (including all ML-KEM, X-Wing, and ML-DSA entry points) plus `random_bytes`, `random_key32`, `random_nonce12`, `random_nonce24`, `constant_time_eq` |
 | `hl_crypto/sha512` | FIPS 180-4 SHA-384 and SHA-512 (`hash`, `hash_bytes`, `hash_str`, `sha384_hash`, `sha384_hash_bytes`, `@[nogc]` streaming `Sha512State`) |
 | `hl_crypto/sha3` | FIPS 202 `sha3_256*`, `sha3_512*`, `shake128`, `shake256`, `keccak_f1600`, and streaming `KeccakState` |
 | `hl_crypto/hmac` | RFC 2104 / RFC 4231 `hmac_sha256`, `hmac_sha512`, `hmac_sha256_hex`, `hmac_sha512_hex`, `@[nogc]` `HmacSha256State`, `constant_time_eq` |
@@ -36,12 +36,16 @@ Pure-H cryptographic primitives covering hashes, MACs, KDFs, AEAD ciphers, key e
 | `hl_crypto/aes_gcm` | NIST SP 800-38D AES-128-GCM and AES-256-GCM (`aes128_gcm_seal*`, `aes128_gcm_open*`, `aes256_gcm_seal*`, `aes256_gcm_open*`, `AesGcmSealed`) |
 | `hl_crypto/x25519` | RFC 7748 constant-time `x25519`, `x25519_public_key`, `x25519_shared_secret`, `x25519_keypair`, `X25519Keypair` |
 | `hl_crypto/ed25519` | RFC 8032 pure Ed25519 (`ed25519_public_key`, `ed25519_keypair_from_seed`, `ed25519_keypair`, `ed25519_sign`, `ed25519_verify`, `Ed25519Keypair`) |
+| `hl_crypto/ml_kem` | NIST FIPS 203 `ML-KEM-512`, `ML-KEM-768`, and `ML-KEM-1024` (`ml_kem_{512,768,1024}_{keygen,keygen_from_seed,encaps,encaps_deterministic,decaps}`, `MlKemKeypair`, `MlKemEncapsResult`) with constant-time field arithmetic, §7.2/§7.3 key validation, and constant-time implicit rejection |
+| `hl_crypto/xwing` | IETF X-Wing hybrid KEM (`ML-KEM-768` + `X25519`: `xwing_keygen`, `xwing_keygen_from_seed`, `xwing_encaps`, `xwing_encaps_deterministic`, `xwing_decaps`, `XWingKeypair`, `XWingEncapsResult`) with 1216-byte public key, 32-byte secret key seed, 1120-byte ciphertext, and 32-byte shared secret |
+| `hl_crypto/ml_dsa` | NIST FIPS 204 `ML-DSA-44`, `ML-DSA-65`, and `ML-DSA-87` (`ml_dsa_{44,65,87}_{keygen,keygen_from_seed,sign,sign_deterministic,verify}`, `MlDsaKeypair`) with hedged and deterministic signing, context-string domain separation (`ctx`), and hint verification |
 
 ### Limits
 
 - `hkdf_sha256` output length is bounded to `255 * 32 = 8160` bytes per RFC 5869.
 - AES-GCM enforces 12-byte nonces, 16-byte tags, constant-time tag verification, and NIST SP 800-38D length bounds.
 - `argon2id_hash_with_ad` validates `U32` parallelism and input/output length bounds.
+- ML-DSA context strings (`ctx`) are bounded to `255` bytes per NIST FIPS 204. ML-KEM, X-Wing, and ML-DSA are cross-verified against OpenSSL 3.5.10 test vectors.
 - Implementations are pure-H software routines without hardware AES-NI or SHA-NI intrinsics.
 
 ### Example
@@ -199,18 +203,18 @@ end
 
 ## `hl_yaml`
 
-YAML subset parser, typed value tree, path query engine, and emitter. Manual page: `man 3 hl_yaml`.
+YAML 1.2 Core Schema parser, typed value tree, path query/mutation engine, JSON bridge, and emitter. Manual page: `man 3 hl_yaml`.
 
 ### Capabilities
 
-- Types: `YamlValue` (`ynull`, `ybool`, `yint`, `yfloat`, `ystr`, `yseq`, `ymap`) and `YamlEntry`.
-- Syntax: block mappings and `-` sequences (including compact `- key: val` lists), single-line and multiline flow collections (`[...]` and `{...}`), plain scalars (`null`/`~`, `true`/`false`, decimal/hex/octal `I64`, `F64`, `.inf`, `-.inf`, `.nan`), single- and double-quoted strings, literal (`|`) and folded (`>`) block scalars, document-scoped `&anchor` / `*alias` references, `<<:` merge keys, `#` comments, and `---` / `...` document markers.
-- API: `parse`, `parse_all`, `stringify`, `stringify_all`, constructors (`y_null`, `y_bool`, `y_int`, `y_float`, `y_str`, `y_seq`, `y_map`), path lookups (`get_path`, `get_path_*`), and map/sequence helpers (`is_null`, `as_*`, `map_has`, `map_keys`, `map_set`, `map_get*`, `seq_len`, `seq_get`).
+- Types: `YamlValue` (`ynull`, `ybool`, `yint`, `yfloat`, `ystr`, `ybinary`, `yseq`, `ymap`, `ytagged`), `YamlEntry`, and `YamlTagged`.
+- Syntax & tags: block mappings and `-` sequences (including compact `- key: val` lists), single-line and multiline flow collections (`[...]` and `{...}`), plain scalars (`null`/`~`, `true`/`false`, decimal/hex/octal `I64`, `F64`, `.inf`, `-.inf`, `.nan`), single- and double-quoted strings, literal (`|`) and folded (`>`) block scalars, YAML 1.2 Core Schema tags (`!!str`, `!!int`, `!!float`, `!!bool`, `!!null`, `!!seq`, `!!map`, `!!binary` Base64 via `std/base64`, and canonical `!<tag:yaml.org,2002:...>` URIs), custom `!tag` and `!<tag:...>` preservation in `ytagged`, document-scoped `&anchor` / `*alias` references, `<<:` merge keys, `#` comments, and `---` / `...` document markers.
+- API: `parse`, `parse_all`, `parse_with_options`, `parse_all_with_options` (`YamlParseOptions` with `max_depth` and `max_alias_expansions`), `stringify`, `stringify_all`, `stringify_pretty`, `stringify_all_pretty` (`YamlEmitOptions`: `indent`, `sort_keys`, `flow_threshold`, `quote_all_strings`), `to_json`, `from_json`, constructors (`y_null`, `y_bool`, `y_int`, `y_float`, `y_str`, `y_binary`, `y_seq`, `y_map`, `y_tagged`), path queries and mutations (`get_path`, `get_path_*`, `set_path`, `delete_path`), non-mutating `deep_merge`, and accessors (`is_null`, `as_*`, `map_has`, `map_keys`, `map_set`, `map_get*`, `map_get_binary`, `seq_len`, `seq_get`, `tag_of`, `unwrap_tag`).
 
 ### Limits
 
-- Explicit `!` tags are not supported.
-- Nesting depth is bounded to `256`; tab indentation is rejected with a parse error.
+- Default `YamlParseOptions` limits are `max_depth = 64` and `max_alias_expansions = 10000` (configurable to guard against nesting and alias-expansion DoS); tab indentation is rejected with a parse error.
+- `%TAG` / `%YAML` directives, complex non-string mapping keys (`?`), and YAML 1.1 legacy booleans/sexagesimals are not implemented.
 
 ### Example
 
@@ -219,11 +223,13 @@ import "hl_yaml" as yaml
 import "std/result" as result
 
 def example() -> Void
-  doc = "service: api\nports:\n  - 8080\n  - 8443\n"
+  doc = "service: api\nports: [8080, 8443]\npayload: !!binary SGVsbG8=\n"
   match yaml.parse(doc)
   when .ok(v)
-    _ = yaml.map_get_str(v, "service")
-    _ = yaml.stringify(v)
+    _ = yaml.get_path_str(v, "service")
+    _ = yaml.map_get_binary(v, "payload")
+    _ = yaml.to_json(v)
+    _ = yaml.stringify_pretty(v, yaml.YamlEmitOptions.new(2, true, 4, false))
   when .err(msg)
     puts(msg)
   end
@@ -234,20 +240,22 @@ end
 
 ## `hl_xml`
 
-Streaming XML 1.0 tokenizer, DOM tree, entity codec, and serializer. Manual page: `man 3 hl_xml`.
+Streaming XML 1.0 tokenizer, W3C Namespaces parser, mutable DOM tree, entity codec, serializer, streaming `XmlWriter`, and XPath-lite selector. Manual page: `man 3 hl_xml`.
 
 ### Capabilities
 
 - Pull tokenizer (`XmlLexer`, `XmlToken`, `XmlTokenKind`): handles `<?xml ...?>`, processing instructions, start/end/self-closing elements, text, `<![CDATA[...]]>`, comments, and `<!DOCTYPE ...>` declarations (including `[...]` internal subsets) with 1-based line and column tracking.
-- DOM tree (`XmlDoc`, `XmlNode`, `XmlNodeKind`, `XmlAttr`): supports mixed content and navigation via `attr()`, `has_attr()`, `set_attr()`, `child()`, `children_named()`, `find_all()`, and `text_content()`.
-- Serializer: `to_xml`, `to_pretty_xml`, `node_to_xml`, and `node_to_pretty_xml` with inline preservation for mixed content and safe `]]>` splitting inside CDATA.
+- W3C XML 1.0 Namespaces (`parse_ns`, `XmlNsDecl`): resolves default `xmlns` and prefixed `xmlns:pfx` bindings, pre-bound `xml`, shadowing, and unbinding. Strict `parse_ns` rejects unbound prefixes, malformed QNames, reserved `xml`/`xmlns` misuse, and duplicate expanded attributes; `parse` populates valid namespace metadata while tolerating non-namespace XML. Query helpers include `child_ns()`, `children_ns()`, `find_all_ns()`, `attr_ns()`, and `resolve_prefix()`.
+- DOM tree & mutations (`XmlDoc`, `XmlNode`, `XmlNodeKind`, `XmlAttr`): supports mixed content, navigation (`attr()`, `has_attr()`, `set_attr()`, `child()`, `children_named()`, `find_all()`, `text_content()`), in-place edits (`remove_attr()`, `remove_child()`, `insert_child()`, `replace_child()`, `set_text()`), and deep cloning (`clone_node()`).
+- Serializer & streaming writer (`hl_xml/writer`, re-exported): `to_xml`, `to_pretty_xml`, `node_to_xml`, `node_to_pretty_xml`, and forward-only `XmlWriter` (`writer_compact`, `writer_pretty`, `write_decl`, `start_elem`, `start_elem_ns`, `attr`, `text`, `cdata`, `comment`, `pi`, `empty_elem`, `empty_elem_attrs`, `end_elem`, `end_all`, `finish`) with safe `]]>` CDATA splitting.
+- XPath-lite query selector (`hl_xml/query`, re-exported): `select`, `select_first`, `select_text`, `select_attr`, `query_eval`, and `XmlQueryResult` supporting absolute (`/root/a/b`), relative (`a/b`), recursive descendant (`//item`, `a//b`), wildcard (`*`), current node (`.`), chained predicates (`[@attr]`, `[@attr="val"]`, `[@attr='val']`, 1-based `[N]`), and terminal `/@attr` and `/text()`.
 - Entity codec: `decode_entities`, `encode_entities`, `encode_text`, and `encode_attr` supporting predefined XML entities plus decimal `&#N;` and hex `&#xH;` UTF-8 character references.
 - Well-formedness validation returns `Result[..., String]` with 1-based line and column diagnostics on mismatched/unclosed tags, duplicate or unquoted attributes, `<` in attribute values, `--` in comments, `]]>` in text, invalid XML names, and disallowed character references.
 
 ### Limits
 
 - Maximum element nesting depth is bounded to `512`.
-- External DTD entity expansion and XML namespace URI resolution are not performed.
+- External DTD entity expansion is not performed.
 
 ### Example
 
@@ -256,10 +264,11 @@ import "hl_xml" as xml
 import "std/result" as result
 
 def example() -> Void
-  src = "<catalog><book id=\"1\"><title>H Guide</title></book></catalog>"
-  match xml.parse(src)
+  src = "<catalog xmlns=\"urn:books\"><book id=\"1\"><title>H Guide</title></book></catalog>"
+  match xml.parse_ns(src)
   when .ok(doc)
-    _ = doc.child("book")&.attr("id")
+    _ = doc.child_ns("urn:books", "book")&.attr("id")
+    _ = doc.select_text("//book[@id=\"1\"]/title/text()")
     _ = xml.to_pretty_xml(doc, 2)
   when .err(msg)
     puts(msg)
@@ -271,18 +280,19 @@ end
 
 ## `hl_markdown`
 
-CommonMark and GFM Markdown parser with safe HTML and plain-text renderers. Manual page: `man 3 hl_markdown`.
+CommonMark and GFM Markdown parser with YAML/TOML frontmatter, footnotes, safe HTML renderer, AST helpers, canonical Markdown serializer, and plain-text renderer. Manual page: `man 3 hl_markdown`.
 
 ### Capabilities
 
-- Block constructs (`MdDoc`, `MdBlock`): ATX and Setext headings, thematic breaks, fenced (` ``` `, `~~~`) and 4-space indented code blocks, nested blockquotes, tight/loose unordered and ordered lists, GFM task list checkboxes (`- [ ]`, `- [x]`, `- [X]`), GFM pipe tables with column alignment, link reference definitions, and raw HTML blocks.
-- Inline constructs (`MdInline`): emphasis and strong emphasis (CommonMark flanking and rule-of-3), `~~strike~~`, single- and multi-backtick code spans, inline and reference links, images, URI/email autolinks, ASCII punctuation backslash escapes, and soft/hard line breaks.
-- Renderers: `to_html(doc, opts)` with `MdHtmlOptions` (`escape_raw_html` default `true`, `safe_links_only` default `true` blocking `javascript:`, `data:`, and `vbscript:` schemes, optional deduplicated `heading_ids`, and `hard_breaks`), plus `to_plain_text(doc)`.
+- Frontmatter (`parse_with_frontmatter`, `MdParsedDoc`, `MdFrontmatter`, `FrontmatterKind`): extracts leading YAML (`---`) and TOML (`+++`) frontmatter blocks with optional UTF-8 BOM and CRLF normalization, falling back to normal Markdown if unclosed.
+- Block constructs (`MdDoc`, `MdBlock`): ATX and Setext headings, thematic breaks, fenced (` ``` `, `~~~`) and 4-space indented code blocks, nested blockquotes, tight/loose unordered and ordered lists, GFM task list checkboxes (`- [ ]`, `- [x]`, `- [X]`), GFM pipe tables with column alignment, multi-line GFM footnotes (`[^label]: ...`), link reference definitions, and raw HTML blocks.
+- Inline constructs (`MdInline`): emphasis and strong emphasis (CommonMark flanking and rule-of-3), `~~strike~~`, single- and multi-backtick code spans, inline and reference links, images, URI/email autolinks, footnote references (`[^label]`), ASCII punctuation backslash escapes, and soft/hard line breaks.
+- Renderers & AST tools: `to_html(doc, opts)` and `to_html_with_code_hook(doc, opts, code_renderer)` with `MdHtmlOptions` (`escape_raw_html` default `true`, `safe_links_only` default `true` blocking `javascript:`, `data:`, and `vbscript:` schemes with whitespace/entity normalization, optional deduplicated `heading_ids`, `hard_breaks`, GFM §6.9 `autolink_literals` default `true`, and optional `smart_punctuation` default `false` via `.with_autolink_literals` / `.with_smart_punctuation`), `extract_toc(doc)` (`Array[TocEntry]`), `walk_blocks(doc, visitor)`, canonical `to_markdown(doc)`, and `to_plain_text(doc)`.
 
 ### Limits
 
 - Block and inline recursion depth is bounded to `128`.
-- Footnotes and YAML frontmatter parsing are not supported.
+- Frontmatter extraction returns raw YAML or TOML text without parsing structured metadata values directly.
 
 ### Example
 
@@ -290,9 +300,11 @@ CommonMark and GFM Markdown parser with safe HTML and plain-text renderers. Manu
 import "hl_markdown" as md
 
 def example() -> Void
-  doc = md.parse("# Hello\n\n- [x] **Ready** with `code`\n")
-  opts = md.MdHtmlOptions.new(true, true, true, false)
-  _ = md.to_html(doc, opts)
-  _ = md.to_plain_text(doc)
+  parsed = md.parse_with_frontmatter("---\ntitle: Hello\n---\n# Hello\n\n- [x] **Ready** with `code`[^1]\n\n[^1]: Note.\n")
+  opts = md.MdHtmlOptions.new(true, true, true, false).with_smart_punctuation(true)
+  _ = md.to_html(parsed.doc, opts)
+  _ = md.extract_toc(parsed.doc)
+  _ = md.to_markdown(parsed.doc)
+  _ = md.to_plain_text(parsed.doc)
 end
 ```

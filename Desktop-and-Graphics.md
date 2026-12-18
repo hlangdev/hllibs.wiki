@@ -16,29 +16,31 @@ This guide covers the nine `hllibs` packages for desktop windowing, GPU compute,
 
 ## `hlwin`
 
-Windowing and input library with a unified `@[nogc]` API across Wayland, X11/XWayland, and Win32.
+Windowing and input library with a unified `@[nogc]` API across Wayland, X11/XWayland, Win32, and macOS Cocoa.
 
 ### Modules
 
 | Import Path | Contents |
 | :--- | :--- |
-| `hlwin` | Package root re-exporting all submodules |
-| `hlwin/events` | `WinInput`, `MouseButton` (`left`, `right`, `middle`), `EditKey`, `CursorShape`, `DisplayBackend` (`auto`, `wayland`, `x11`, `win32`), `WinPixelBuffer`, `win_input_ctrl_shortcut`, and keymap helpers (`win_evdev_to_ascii`, `win_evdev_to_edit_key`, `win_x11_keysym_to_edit_key`, `win_vk_to_edit_key`) |
-| `hlwin/wayland` | Pure-H AF_UNIX Wayland wire client (`WlWindow`, `wl_window_open`, `wl_window_open_mode`, `wl_window_set_fullscreen`, `wl_window_set_pointer_lock`, `wl_window_is_pointer_locked`, `wl_window_set_clipboard`, `wl_window_get_clipboard`, `wl_pump_events`, `wl_window_present`, `wl_window_close`) |
+| `hlwin` | Package root re-exporting all submodules, portable `win_key_*` constants, and `macos_vk_to_win_key` |
+| `hlwin/events` | `WinInput` (including 256-bit `keys_down` bitset and `window_focused`), `MouseButton` (`left`, `right`, `middle`), `EditKey`, `CursorShape` (`default`, `pointer`, `text`, `hidden`), `DisplayBackend` (`auto`, `wayland`, `x11`, `win32`, `cocoa`), `WinPixelBuffer`, `WinSurfaceHandle`, held-key helpers (`win_input_set_key_down`, `win_input_key_down`, `win_input_clear_keys_down`), `win_input_ctrl_shortcut`, and keymap translators (`evdev_to_win_key`, `x11_keysym_to_win_key`, `win32_vk_to_win_key`, `macos_vk_to_win_key`, `win_evdev_to_ascii`, `win_evdev_to_edit_key`, `win_x11_keysym_to_edit_key`, `win_vk_to_edit_key`, `win_macos_vk_to_edit_key`) |
+| `hlwin/wayland` | Pure-H AF_UNIX Wayland wire client (`WlWindow`, `wl_window_open`, `wl_window_open_mode`, `wl_window_set_fullscreen`, `wl_window_set_pointer_lock`, `wl_window_is_pointer_locked`, `wl_window_set_clipboard`, `wl_window_get_clipboard`, `wl_set_cursor`, `wl_pump_events`, `wl_window_present`, `wl_window_close`) |
 | `hlwin/x11` | Dynamic `libX11.so.6` backend (`X11Window`, `x11_window_open`, `x11_window_open_mode`, `x11_window_set_fullscreen`, `x11_window_set_pointer_lock`, `x11_window_is_pointer_locked`, `x11_window_set_clipboard`, `x11_window_get_clipboard`, `x11_pump_events`, `x11_window_present`, `x11_window_close`) |
 | `hlwin/win32` | Dynamic `user32.dll` / `gdi32.dll` / `kernel32.dll` backend via `std/ffi` (`Win32Window`, `win32_is_available`, `win32_window_open`, `win32_window_open_mode`, `win32_window_set_fullscreen`, `win32_window_set_pointer_lock`, `win32_window_is_pointer_locked`, `win32_window_set_clipboard`, `win32_window_get_clipboard`, `win32_pump_events`, `win32_window_present`, `win32_window_close`) |
-| `hlwin/window` | Unified `Window` interface selecting Wayland, X11/XWayland, or Win32 at runtime (`window_open`, `window_open_mode`, `window_set_fullscreen`, `window_is_fullscreen`, `window_set_pointer_lock`, `window_is_pointer_locked`, `window_set_clipboard`, `window_get_clipboard`, `window_pump_events`, `window_present`, `window_pixel_buffer`, `window_input`, `window_set_cursor`, `window_close`) |
+| `hlwin/cocoa` | Dynamic `libobjc.A.dylib` / `AppKit.framework` / `CoreGraphics.framework` backend via `std/ffi` (`CocoaWindow`, `cocoa_is_available`, `cocoa_window_open`, `cocoa_window_open_mode`, `cocoa_window_set_fullscreen`, `cocoa_window_set_pointer_lock`, `cocoa_window_is_pointer_locked`, `cocoa_window_set_clipboard`, `cocoa_window_get_clipboard`, `cocoa_set_cursor`, `cocoa_pump_events`, `cocoa_window_present`, `cocoa_window_close`) |
+| `hlwin/window` | Unified `Window` interface selecting Wayland, X11/XWayland, Win32, or Cocoa at runtime (`window_open`, `window_open_mode`, `window_set_fullscreen`, `window_is_fullscreen`, `window_set_pointer_lock`, `window_is_pointer_locked`, `window_set_clipboard`, `window_get_clipboard`, `window_set_clipboard_bytes`, `window_get_clipboard_bytes`, `window_pump_events`, `window_present`, `window_pixel_buffer`, `window_surface_handle`, `window_input`, `window_is_focused`, `window_key_down`, `window_set_cursor`, `window_scale_percent`, `window_has_explicit_sync`, `window_backend_label`, `window_close`) |
 
 ### Capabilities and Behavior
 
-- **Wayland (`hlwin/wayland`)**: Speaks the Wayland binary wire protocol directly over AF_UNIX without `libwayland-client`, using platform-aware socket/control-message definitions across Linux, FreeBSD, and macOS. Supports double-buffered `wl_shm`, `xdg-shell`, `wp_cursor_shape_v1`, `wp_fractional_scale_v1`, `wp_linux_drm_syncobj_v1` detection, `zwp_relative_pointer_manager_v1` / `zwp_pointer_constraints_v1` pointer lock, and `wl_data_device_manager` clipboard selection.
-- **X11 / XWayland (`hlwin/x11`)**: Loads `libX11.so.6` (including FreeBSD `/usr/local/lib/libX11.so.6` and `libX11.so` fallback paths) dynamically at runtime with pointer grab/warp lock and `CLIPBOARD` selection support.
-- **Win32 (`hlwin/win32`)**: Loads `user32.dll`, `gdi32.dll`, and `kernel32.dll` via `std/ffi`. Compiles on Linux and reports unavailable via `win32_is_available` when Win32 DLLs are absent.
-- **Input (`WinInput`)**: Tracks mouse button states, pointer coordinates (`mouse_x`, `mouse_y`), per-pump deltas (`mouse_dx`, `mouse_dy`), horizontal/vertical scroll (`scroll_x`, `scroll_y`), pointer focus (`mouse_inside`), modifiers (`shift_down`, `ctrl_down`, `alt_down`, `super_down`), UTF-8 text (`text_utf8`, `text_len`), editing/navigation key edges (`key_enter`, `key_backspace`, `key_delete`, `key_tab`, `key_left`, `key_right`, `key_up`, `key_down`, `key_home`, `key_end`, `key_escape`, `f11_pressed`), and Ctrl shortcuts (`win_input_ctrl_shortcut`).
+- **Wayland (`hlwin/wayland`)**: Speaks the Wayland binary wire protocol directly over AF_UNIX without `libwayland-client`, using platform-aware socket/control-message definitions across Linux, FreeBSD, and macOS. Supports double-buffered `wl_shm`, `xdg-shell` (including `xdg_toplevel.set_app_id(title)`), optional `zxdg_decoration_manager_v1` server-side decorations (KDE KWin / Hyprland), `wp_cursor_shape_v1` with deferred cursor guarding when `wp_cursor_shape_device_v1` or `wl_pointer.enter` is absent (GNOME Mutter), `wp_fractional_scale_v1`, `wp_linux_drm_syncobj_v1` detection, `zwp_relative_pointer_manager_v1` / `zwp_pointer_constraints_v1` pointer lock (with automatic cursor hiding and restoration), and `wl_data_device_manager` clipboard selection.
+- **X11 / XWayland (`hlwin/x11`)**: Loads `libX11.so.6` (including FreeBSD `/usr/local/lib/libX11.so.6` and `libX11.so` fallback paths) dynamically at runtime with pointer grab/warp lock, blank hidden cursor support, and `CLIPBOARD` selection support.
+- **Win32 (`hlwin/win32`)**: Loads `user32.dll`, `gdi32.dll`, and `kernel32.dll` via `std/ffi`. Compiles on non-Windows targets and reports unavailable via `win32_is_available` when Win32 DLLs are absent.
+- **macOS Cocoa (`hlwin/cocoa`)**: Loads `libobjc.A.dylib`, `AppKit.framework`, and `CoreGraphics.framework` dynamically via `std/ffi` under `@[cfg(macos)]`, providing software pixel-buffer presentation, fullscreen, pointer lock, clipboard, cursor hiding, and keyboard/mouse events. Compiles as zero-overhead stubs on non-macOS targets where `cocoa_is_available()` returns `false`.
+- **Input (`WinInput`)**: Tracks mouse button states, pointer coordinates (`mouse_x`, `mouse_y`), per-pump deltas (`mouse_dx`, `mouse_dy`), horizontal/vertical scroll (`scroll_x`, `scroll_y`), pointer focus (`mouse_inside`), window focus (`window_focused` / `window_is_focused`), 256-bit held-key bitset (`keys_down`, `window_key_down`, `win_key_*`) cleared automatically on focus loss, modifiers (`shift_down`, `ctrl_down`, `alt_down`, `super_down`), UTF-8 text (`text_utf8`, `text_len`), editing/navigation key edges (`key_enter`, `key_backspace`, `key_delete`, `key_tab`, `key_left`, `key_right`, `key_up`, `key_down`, `key_home`, `key_end`, `key_escape`, `f11_pressed`), and Ctrl shortcuts (`win_input_ctrl_shortcut`).
 
 ### Limits
 
-- Presentation uses software pixel buffers (`WinPixelBuffer`) rather than creating an OpenGL or Vulkan window swapchain directly.
+- `hlwin` presentation uses software pixel buffers (`WinPixelBuffer`); for direct Vulkan WSI swapchain presentation, pass `window_surface_handle` to `hlgraphics/vk_swapchain`.
 
 ---
 
@@ -146,13 +148,16 @@ Immediate-mode GUI toolkit built on `hlwin`, `hlgraphics`, and `hlshaders`.
 
 | Import Path | Contents |
 | :--- | :--- |
-| `hlgui` | Package root re-exporting `hlgui/ui` |
+| `hlgui` | Package root re-exporting `InputState`, `Ui`/`UiCtx`, `TableColumn`, `TableResult`, `ToastKind`, theme presets (`theme_dark`, `theme_light`, `theme_high_contrast`, `theme_with_accent`), and `color_to_hex_string` |
+| `hlgui/theme` | `@[nogc]` theme presets (`theme_dark`, `theme_light`, `theme_high_contrast`, `theme_with_accent`) |
+| `hlgui/widgets_ext` | Supporting types and helpers for extended widgets (`TableColumn`, `TableResult`, `ToastKind`, `TreeNodeState`, `SplitState`, `TableState`, `NumberDragState`, `MultilineState`, `color_to_hex_string`) |
 | `hlgui/ui` | `LayoutFrame`, `ScrollState`, `TextEditState`, `InputState`, and `Ui` immediate-mode widget renderer |
 
 ### Containers, Widgets, and Input
 
-- **Containers and clipping**: `vstack`, `hstack`, `columns`, `panel`, `panel_w`, `scroll_area` (`push_clip`, `pop_clip`, `current_clip`, wheel scrolling, clamping, and scrollbars), and `modal` (dimmed backdrop, centered dialog, close button, and `Escape` dismissal).
-- **Controls and overlays**: `header_bar`, `tabs`, `combo_box` (deferred overlay dropdown), `context_menu` / `context_menu_for` (right-click deferred popup), `button`, `compact_button`, `accent_button`, `toggle`, `checkbox`, `slider`, `progress_bar`, `label`, `muted_label`, `heading`, `subheading`, `kv_row`, `badge`, `separator`, `gradient_preview`, `viewport_box`, and `text_input` (UTF-8 cursor movement, `Shift` selection, `Backspace`/`Delete`, `Home`/`End`, and `Ctrl+A`/`Ctrl+C`/`Ctrl+X`/`Ctrl+V`).
+- **Themes, HiDPI, and shortcuts**: `theme_dark`, `theme_light`, `theme_high_contrast`, and `theme_with_accent`; HiDPI layout scaling (`set_scale`, `scale`, `scaled_i32`); and modifier-aware keyboard shortcuts (`shortcut(ctrl, shift, alt, key)`).
+- **Containers, splitters, and clipping**: `vstack`, `hstack`, `columns`, `panel`, `panel_w`, `scroll_area` (`push_clip`, `pop_clip`, `current_clip`, wheel scrolling, clamping, and scrollbars), draggable `split_h` / `split_v` splitters (`get_split_ratio`, `set_split_ratio`), and `modal` (dimmed backdrop, centered dialog, close button, and `Escape` dismissal).
+- **Controls, tooling widgets, and overlays**: `header_bar`, `menu_bar` / `menu` / `menu_group` / `menu_item`, `tabs`, `combo_box` (deferred overlay dropdown), `context_menu` / `context_menu_for` (right-click deferred popup), `tooltip` / `tooltip_for` / `tooltip_for_last`, `toast` (`ToastKind`: `info`, `success`, `warning`, `error`), `table` (`TableColumn`, `TableResult`, sortable headers, selectable rows), `tree_node` (`set_tree_open`, `is_tree_open`), `color_picker` (RGBA sliders, swatch, `#RRGGBB` readout), `number_drag_i64` / `number_drag_f32` numeric scrubbers, `multiline_text_input` (optional line numbers, scrolling, CRLF-aware cursor navigation and editing), `sparkline`, `plot_lines`, `button`, `compact_button`, `accent_button`, `toggle`, `checkbox`, `slider`, `progress_bar`, `label`, `muted_label`, `heading`, `subheading`, `kv_row`, `badge`, `separator`, `gradient_preview`, `viewport_box`, and `text_input` (UTF-8 cursor movement, `Shift` selection, `Backspace`/`Delete`, `Home`/`End`, and `Ctrl+A`/`Ctrl+C`/`Ctrl+X`/`Ctrl+V`).
 - **Input and clipboard**: `InputState.sync_from_win` maps `hlwin` `WinInput` state (mouse buttons, deltas, scroll wheels, modifiers, UTF-8 text, editing keys, and Ctrl shortcuts) into `Ui`. `Ui` supports `Tab` / `Shift+Tab` keyboard focus cycling and clipboard integration via `set_clipboard_hooks`, `set_clipboard`, and `get_clipboard` with an in-memory fallback for headless rendering.
 
 ### Demo and Headless Testing
@@ -260,15 +265,17 @@ Pure-H RGBA8 image container, transforms, CPU and optional Vulkan compute filter
 
 ## `hl_gltf`
 
-Pure-H glTF 2.0 and GLB v2 binary asset loader built on `std/json`, `std/base64`, `hl_linalg`, and `hl_image`.
+Pure-H glTF 2.0 and GLB v2 binary asset loader, animation/skinning evaluator, and exporter built on `std/json`, `std/base64`, `hl_linalg`, and `hl_image`.
 
 ### Key APIs (`import "hl_gltf" as gltf`)
 
-- **GLB container**: `parse_glb`, `glb_pack`, `GlbContainer`.
-- **Loaders**: `parse_gltf`, `load_gltf_json`, `load_gltf_file`, `load_glb`, `load_glb_file` returning `GltfDocument` (`asset`, `buffers`, `bufferViews`, `accessors`, `meshes`, `materials`, `textures`, `samplers`, `images`, `nodes`, `scenes`, `animations`).
-- **Buffer resolution**: Supports GLB BIN chunks, embedded `data:*;base64,...` URIs, and external file URIs.
-- **Typed accessor readers**: `read_positions`, `read_normals`, `read_uvs`, `read_vec4s`, `read_scalars_f32`, and `read_indices` (`U8`, `U16`, `U32`) with `byteStride` interleaved buffer support, normalized integer conversion, and overflow-safe bounds checks.
-- **Images and transforms**: `decode_image` (decodes PNG, JPEG, BMP, or QOI into an `hl_image` `Image`) and `compute_world_transforms` (hierarchical `Mat4` world transforms with cycle protection).
+- **GLB container (`hl_gltf/glb`)**: `parse_glb`, `glb_pack`, `GlbContainer`.
+- **Loaders**: `parse_gltf`, `load_gltf_json`, `load_gltf_file`, `load_glb`, `load_glb_file` returning `GltfDocument` (`asset`, `buffers`, `bufferViews`, `accessors` including `accessor.sparse` and omitted `bufferView` zero-filled bases, `meshes` including `weights` and `primitive.targets` morph targets, `materials`, `textures`, `samplers`, `images`, `nodes`, `scenes`, `cameras`, `skins`, `animations`).
+- **Safe URI resolution**: Supports GLB BIN chunks, embedded `data:*;base64,...` URIs, and external file URIs with `%XX` decoding (`percent_decode_uri`) and traversal/symlink rejection (`resolve_safe_uri`).
+- **Typed accessor readers with sparse overlays**: `read_positions`, `read_normals`, `read_tangents`, `read_uvs`, `read_vec4s`, `read_scalars_f32`, `read_indices` (`U8`, `U16`, `U32`), `read_joints` (`U8`, `U16`), `read_weights` (`F32`, normalized `U8`/`U16`), and `read_inverse_bind_matrices` (`MAT4` `F32`, column-major) with `byteStride` interleaved buffer support, normalized integer conversion, sparse patching, and overflow-safe bounds checks.
+- **Cameras, images, and geometry helpers**: `camera_projection_matrix` (OpenGL clip space), `camera_projection_matrix_vk` (Vulkan Y-down `[0, 1]` Z clip space), `compute_primitive_aabb`, `compute_scene_aabb`, `generate_flat_normals`, `generate_smooth_normals`, `decode_image` (PNG, JPEG, BMP, QOI into `hl_image` `Image`), and `compute_world_transforms`.
+- **Animation sampling and skinning (`hl_gltf/skin_anim`, re-exported)**: `NodePose`, `sample_animation` (`STEP`, `LINEAR` with shortest-path quaternion slerp, and `CUBICSPLINE` Hermite splines across `translation`, `rotation`, `scale`, and `weights`), `compute_pose_world_transforms`, and `compute_joint_matrices`.
+- **glTF 2.0 / GLB export (`hl_gltf/export`, re-exported)**: `GltfBuilder` builds 4-byte-aligned buffers, `bufferViews`, `accessors` (with `POSITION` `min`/`max`), PBR materials, meshes, cameras, nodes, and scenes, exporting via `build_gltf_json_embedded()` or `build_glb()`.
 
 ### Example
 
@@ -281,12 +288,14 @@ def load_example(path: String) -> Result[Void, String]
   worlds = gltf.compute_world_transforms(doc)
   if doc.meshes.len > 0 and doc.meshes[0].primitives.len > 0
     prim = doc.meshes[0].primitives[0]
-    if prim.position >= 0
-      _ = gltf.read_positions(doc, prim.position.to_usize)?
-    end
+    _ = gltf.compute_primitive_aabb(doc, prim)?
     if prim.indices >= 0
       _ = gltf.read_indices(doc, prim.indices.to_usize)?
     end
+  end
+  if doc.animations.len > 0
+    poses = gltf.sample_animation(doc, 0, 0.5.to_f32, true)?
+    _ = gltf.compute_pose_world_transforms(doc, poses)?
   end
   _ = worlds
   Result[Void, String].ok(nil)
@@ -295,22 +304,23 @@ end
 
 ### Limits
 
-- Sparse accessors (`accessor.sparse`), Draco mesh compression, KTX2/Basis textures, morph targets, and skinning inverse-bind matrix evaluation are not implemented.
-- External URI paths resolve directly against `base_dir` without URL percent-decoding or HTTP fetching.
+- Draco mesh compression, KTX2/Basis Universal textures, and HTTP/HTTPS URI fetching are not implemented.
+- `GltfBuilder` exports triangle primitives with `POSITION`, `NORMAL`, `TEXCOORD_0`, and `U32` indices; animation and skin serialization are not yet exposed on `GltfBuilder`.
 - Parsed document structures use GC-managed `class` and `Array` types.
 
 ---
 
 ## `hl_tui`
 
-Terminal UI library with a 2D character cell buffer, minimal ANSI diff renderer, constraint-based layout, core widgets, key sequence parser, POSIX raw-mode terminal control, and a headless `VirtualTerminal`.
+Terminal UI library with a 2D character cell buffer, wide-character/emoji width handling, minimal ANSI diff renderer, constraint and grid layouts, dashboard widgets, charts and braille canvas, mouse/paste/focus/key event parsing, POSIX raw-mode terminal control, and a headless `VirtualTerminal`.
 
 ### Key APIs (`import "hl_tui" as tui`)
 
-- **Cells, colors, and diff rendering**: `Color`, `ColorKind` (`default`, ANSI 16, 256-color indexed, 24-bit RGB), `Style` (`bold`, `dim`, `italic`, `underline`, `reverse`), `Cell`, `Buffer` (UTF-8 text writing, clipping, rectangle fills, resizing), `render_diff` (emits cursor moves and SGR updates only for changed cells), and `render_full`.
-- **Layout**: `Rect` (`inner`, `intersect`), `Constraint` (`constraint_fixed`, `constraint_percent`, `constraint_fill`), `split_h`, and `split_v`.
-- **Widgets**: `BorderStyle` (`single`, `double`, `rounded`, `ascii`, `none`), `draw_box`, `draw_paragraph`, `draw_list`, `draw_table`, `draw_progress_bar`, `spinner_frame`, `spinner_frame_ascii`, `TextInputState`, and `draw_text_input`.
-- **Input and terminal control**: `KeyCode`, `KeyEvent`, `parse_key_sequence`, `parse_all_keys` (ASCII, UTF-8, arrows, Home/End, PageUp/PageDown, Insert/Delete, Ctrl/Alt/Shift modifiers, F1–F12), `TermSize`, `Terminal` (POSIX `tcgetattr`/`tcsetattr`, `ioctl TIOCGWINSZ`, alternate screen, cursor visibility, with safe non-TTY fallbacks), and `VirtualTerminal` (double-buffered headless terminal for deterministic testing).
+- **Cells, wide characters, colors, and diff rendering**: `Color`, `ColorKind` (`default`, ANSI 16, 256-color indexed, 24-bit RGB), `Style` (`bold`, `dim`, `italic`, `underline`, `reverse`), `Cell`, `@[nogc]` `char_display_width` and `str_display_width` (East Asian Wide and Emoji glyphs), `Buffer` (UTF-8 writing with wide-character continuation cells and automatic orphan cleanup on partial overwrites, clipping, rectangle fills, resizing), `render_diff` (skips continuation cells and emits cursor moves and SGR updates only for changed cells), and `render_full`.
+- **Layout**: `Rect` (`inner`, `intersect`, `centered`), `Constraint` (`constraint_fixed`, `constraint_percent`, `constraint_fill`, `constraint_min`, `constraint_max`, `constraint_ratio`), `split_h`, `split_v`, and `split_grid`.
+- **Widgets**: `BorderStyle` (`single`, `double`, `rounded`, `ascii`, `none`), `draw_box`, `draw_paragraph`, `draw_list`, `draw_table`, `draw_progress_bar`, `spinner_frame`, `spinner_frame_ascii`, `TextInputState`, `draw_text_input`, `draw_tabs`, `draw_scrollbar`, `draw_modal`, `TreeItem`, `draw_tree`, and `ViewportState` (scrollable log viewport with wrapping and search highlighting).
+- **Charts and plotting (`hl_tui/charts`, re-exported)**: `draw_sparkline`, `BarItem`, `draw_bar_chart`, `draw_gauge` (eighth-block horizontal gauge), and sub-pixel `BrailleCanvas` (`U+2800..U+28FF` lines, rectangles, and circles).
+- **Input and terminal control**: `KeyCode`, `KeyEvent`, `MouseButton`, `MouseKind`, `MouseEvent`, `TermEvent`, `parse_key_sequence`, `parse_all_keys`, `parse_term_event`, `parse_all_events` (ASCII/UTF-8 keyboard input, SGR 1006 and legacy X10 mouse clicks/drags/wheel/modifiers, bracketed paste `\x1b[200~`..`\x1b[201~`, and focus gain/loss `\x1b[I`/`\x1b[O`), `TermSize`, `Terminal` (POSIX `tcgetattr`/`tcsetattr`, `ioctl TIOCGWINSZ`, alternate screen, cursor visibility, mouse/paste/focus sequences `seq_enable_*`/`seq_disable_*`, `read_event`, with safe non-TTY fallbacks), and `VirtualTerminal` (double-buffered headless terminal for deterministic testing).
 
 ### Example
 
