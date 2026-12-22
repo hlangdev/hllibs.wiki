@@ -1,6 +1,6 @@
 # hllibs Wiki
 
-`hllibs` is the official library collection for the [H programming language](https://github.com/buntatoes/h-lang), licensed under the Apache License, Version 2.0 (`hlgpu` is licensed under the BSD 3-Clause License).
+`hllibs` is the official library collection for the [H programming language](https://github.com/hlangdev/h-lang), licensed under the Apache License, Version 2.0 (`hlgpu` is licensed under the BSD 3-Clause License).
 
 The repository contains 31 packages covering windowing, GPU compute, 2D/3D graphics, immediate-mode GUI, terminal UIs, game engines, networking, web servers, zero-GC I/O and parsers, classical and post-quantum cryptography, compression, data formats, concurrency, CLI parsing, date/timezones, and tensor inference. Each package lives in its own subdirectory with an `h.toml`, `Makefile`, `README.md`, and test suite, and most ship a section-3 manual page under `man/man3/`.
 
@@ -8,12 +8,13 @@ The repository contains 31 packages covering windowing, GPU compute, 2D/3D graph
 
 | Guide | Topics & Packages |
 | :--- | :--- |
-| [Getting Started](Getting-Started.md) | Pinning packages with `hlpkg`, `h.toml` setup, import paths, running tests, CLI tools, C ABI targets, and man pages |
-| [Desktop and Graphics](Desktop-and-Graphics.md) | `hlwin`, `hlgpu`, `hlgraphics`, `hlgui`, `hlshaders`, `hlflock`, `hl_image`, `hl_gltf`, `hl_tui` |
-| [Game and Simulation](Game-and-Simulation.md) | `hl_linalg`, `hl_physics`, `hl_ecs`, `hl_audio`, `hl_gamepad` |
-| [Networking and Web](Networking-and-Web.md) | `hlev`, `hl_web`, `hl_ws`, `hl_redis`, `hl_sqlite`, `hl_nogc_io` |
-| [Data, Crypto, and Compression](Data-Crypto-and-Compression.md) | `hl_crypto`, `hl_zip`, `hl_zbench`, `hl_wire`, `hl_yaml`, `hl_xml`, `hl_markdown` |
-| [Concurrency, CLI, and AI](Concurrency-CLI-and-AI.md) | `hl_pool`, `hl_cli`, `hl_datetime`, `hltensor` |
+| [Getting Started](Getting-Started) | Pinning packages with `hlpkg`, `h.toml` setup, import paths, running tests, CLI tools, C ABI targets, and man pages |
+| [HV Compatibility](HV-Compatibility) | Using `hllibs` packages with HV (`hvc`), strict FFI status, and Target sandbox limits |
+| [Desktop and Graphics](Desktop-and-Graphics) | `hlwin`, `hlgpu`, `hlgraphics`, `hlgui`, `hlshaders`, `hlflock`, `hl_image`, `hl_gltf`, `hl_tui` |
+| [Game and Simulation](Game-and-Simulation) | `hl_linalg`, `hl_physics`, `hl_ecs`, `hl_audio`, `hl_gamepad` |
+| [Networking and Web](Networking-and-Web) | `hlev`, `hl_web`, `hl_ws`, `hl_redis`, `hl_sqlite`, `hl_nogc_io` |
+| [Data, Crypto, and Compression](Data-Crypto-and-Compression) | `hl_crypto`, `hl_zip`, `hl_zbench`, `hl_wire`, `hl_yaml`, `hl_xml`, `hl_markdown` |
+| [Concurrency, CLI, and AI](Concurrency-CLI-and-AI) | `hl_pool`, `hl_cli`, `hl_datetime`, `hltensor` |
 
 ## Package Index
 
@@ -65,8 +66,8 @@ The repository contains 31 packages covering windowing, GPU compute, 2D/3D graph
 
 ## Quick Links
 
-- Repository: [github.com/buntatoes/hllibs](https://github.com/buntatoes/hllibs)
-- Changelog: [CHANGELOG.md](https://github.com/buntatoes/hllibs/blob/main/CHANGELOG.md)
-- Contributing: [CONTRIBUTING.md](https://github.com/buntatoes/hllibs/blob/main/CONTRIBUTING.md)
-- H compiler and toolchain: [github.com/buntatoes/h-lang](https://github.com/buntatoes/h-lang)
+- Repository: [github.com/hlangdev/hllibs](https://github.com/hlangdev/hllibs)
+- Changelog: [CHANGELOG.md](https://github.com/hlangdev/hllibs/blob/main/CHANGELOG.md)
+- Contributing: [CONTRIBUTING.md](https://github.com/hlangdev/hllibs/blob/main/CONTRIBUTING.md)
+- H compiler and toolchain: [github.com/hlangdev/h-lang](https://github.com/hlangdev/h-lang)
 - Per-package manuals: `<pkg>/README.md` and `<pkg>/man/man3/<pkg>.3`

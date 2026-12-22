@@ -1,15 +1,15 @@
 # Networking and Web
 
-This guide covers the event loop, WebSocket, HTTP web framework, Redis client, SQLite3 driver, and zero-GC I/O/parser packages in [`buntatoes/hllibs`](https://github.com/buntatoes/hllibs).
+This guide covers the event loop, WebSocket, HTTP web framework, Redis client, SQLite3 driver, and zero-GC I/O/parser packages in [`hlangdev/hllibs`](https://github.com/hlangdev/hllibs).
 
 | Package | Purpose | Transport / Runtime Notes |
 | :--- | :--- | :--- |
-| [`hlev`](../hlev) | Cross-platform `epoll` / `kqueue` / IOCP event loop with H and C11 ABIs | `@[nogc]` core; standalone `libhlev.so`, `libhlev.a`, `hlev.dll`; IPv4 sockets |
-| [`hl_ws`](../hl_ws) | RFC 6455 / RFC 7692 WebSocket framing, `ws://`/`wss://` client, and server | Client supports TLS (`std/tls`); server is plain TCP only |
-| [`hl_web`](../hl_web) | HTTP/1.1 router, middleware, cookies, static `ETag`/`Range`, SSE, worker-pool server | HTTP/1.1 plain TCP only (no server-side TLS); bounded worker pool |
-| [`hl_redis`](../hl_redis) | Redis RESP2/RESP3 codec, `redis://`/`rediss://` client, pipelining, pub/sub, `RedisPool` | Client supports TCP and client-side TLS 1.2/1.3 (`std/tls`) |
-| [`hl_sqlite`](../hl_sqlite) | Dynamic SQLite3 driver via `std/ffi` with WAL `SqlitePool`, BLOB I/O, migrations, UDFs | Loads `libsqlite3` / `sqlite3.dll` at runtime; no `-lsqlite3` link flag |
-| [`hl_nogc_io`](../hl_nogc_io) | `@[nogc]` and `--no-gc` file I/O, IPv4 TCP/UDP sockets, and zero-copy/arena parsers | Compiles with `--no-gc`; IPv4-only sockets; freestanding byte/protocol parsers |
+| [`hlev`](https://github.com/hlangdev/hllibs/tree/main/hlev) | Cross-platform `epoll` / `kqueue` / IOCP event loop with H and C11 ABIs | `@[nogc]` core; standalone `libhlev.so`, `libhlev.a`, `hlev.dll`; IPv4 sockets |
+| [`hl_ws`](https://github.com/hlangdev/hllibs/tree/main/hl_ws) | RFC 6455 / RFC 7692 WebSocket framing, `ws://`/`wss://` client, and server | Client supports TLS (`std/tls`); server is plain TCP only |
+| [`hl_web`](https://github.com/hlangdev/hllibs/tree/main/hl_web) | HTTP/1.1 router, middleware, cookies, static `ETag`/`Range`, SSE, worker-pool server | HTTP/1.1 plain TCP only (no server-side TLS); bounded worker pool |
+| [`hl_redis`](https://github.com/hlangdev/hllibs/tree/main/hl_redis) | Redis RESP2/RESP3 codec, `redis://`/`rediss://` client, pipelining, pub/sub, `RedisPool` | Client supports TCP and client-side TLS 1.2/1.3 (`std/tls`) |
+| [`hl_sqlite`](https://github.com/hlangdev/hllibs/tree/main/hl_sqlite) | Dynamic SQLite3 driver via `std/ffi` with WAL `SqlitePool`, BLOB I/O, migrations, UDFs | Loads `libsqlite3` / `sqlite3.dll` at runtime; no `-lsqlite3` link flag |
+| [`hl_nogc_io`](https://github.com/hlangdev/hllibs/tree/main/hl_nogc_io) | `@[nogc]` and `--no-gc` file I/O, IPv4 TCP/UDP sockets, and zero-copy/arena parsers | Compiles with `--no-gc`; IPv4-only sockets; freestanding byte/protocol parsers |
 
 Each package can be pinned individually (`hlpkg pin hl_web`, then `import "hl_web" as web`) or imported through a monorepo pin (`hlpkg pin hllibs`, then `import "hllibs/hl_web" as web`).
 

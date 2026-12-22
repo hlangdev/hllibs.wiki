@@ -4,7 +4,7 @@ This guide covers installing packages from `hllibs`, importing them in H program
 
 ## Prerequisites
 
-- The [H toolchain](https://github.com/buntatoes/h-lang) (`hlc`, `hlpkg`, and `hlcheck`, `v0.5.0+` recommended for the full 31-package collection).
+- The [H toolchain](https://github.com/hlangdev/h-lang) (`hlc`, `hlpkg`, and `hlcheck`, `v0.5.0+` recommended for the full 31-package collection).
 - Most packages are pure H with no link-time C dependencies. Certain platform backends dynamically load system shared libraries at runtime via `std/ffi` (for example `libX11.so.6`, `libfreetype.so.6`, `libvulkan.so.1` / MoltenVK, `libsqlite3`, including FreeBSD `/usr/local/lib/` lookup paths; macOS `AppKit.framework` / `CoreGraphics.framework` / `IOKit.framework`; or Windows `user32.dll` / `gdi32.dll` / `vulkan-1.dll` / `sqlite3.dll`).
 - Packages with optional Vulkan compute backends (`hlgpu`, `hltensor/gpu`, `hlgraphics/vk_compute_interop`, `hlshaders/gpu_sim`, `hlflock`, `hl_image/gpu_ops`, `hl_physics/gpu_batch`) require a Vulkan 1.1+ compute driver at runtime for live GPU dispatches; offline tests and CPU paths still run when no Vulkan driver is present.
 - Top-level and per-package Makefiles are compatible with both GNU Make and BSD Make.
@@ -57,7 +57,7 @@ import "hllibs/hlwin/window"
 
 ### 3. Depend on a local checkout
 
-If you have cloned `buntatoes/hllibs` alongside your project, you can pin a package directory directly:
+If you have cloned `hlangdev/hllibs` alongside your project, you can pin a package directory directly:
 
 ```sh
 hlpkg pin ../hllibs/hl_tui
@@ -101,7 +101,7 @@ make -C hlgui test
 make -C hl_nogc_io build test   # verifies --no-gc compilation and test suite
 ```
 
-For OS-specific packages (`hlev`, `hlwin`, `hl_datetime`, `hl_gamepad`, `hl_tui`, `hl_sqlite`, `hl_audio`, `hl_nogc_io`), CI also cross-compiles object files for `x86_64-unknown-freebsd`, `aarch64-apple-darwin`, and `x86_64-pc-windows-msvc` with `hlc -c --target <triple> -I <pkg>/src <pkg>/src/lib.hln`, and runs native `hlc.exe test` checks on Windows. See [CONTRIBUTING.md](https://github.com/buntatoes/hllibs/blob/main/CONTRIBUTING.md) for local verification and contribution guidelines.
+For OS-specific packages (`hlev`, `hlwin`, `hl_datetime`, `hl_gamepad`, `hl_tui`, `hl_sqlite`, `hl_audio`, `hl_nogc_io`), CI also cross-compiles object files for `x86_64-unknown-freebsd`, `aarch64-apple-darwin`, and `x86_64-pc-windows-msvc` with `hlc -c --target <triple> -I <pkg>/src <pkg>/src/lib.hln`, and runs native `hlc.exe test` checks on Windows. See [CONTRIBUTING.md](https://github.com/hlangdev/hllibs/blob/main/CONTRIBUTING.md) for local verification and contribution guidelines.
 
 ## CLI Tools and C ABI Targets
 
@@ -133,3 +133,7 @@ man hl_image/man/man3/hl_image.3
 ```
 
 After running an install target (such as `make -C hl_zip install`), installed man pages can be opened with `man 3 hl-zip` or `man 3 hl-zbench`.
+
+## Using `hllibs` with HV
+
+The [HV ("H Vigil")](https://github.com/hlangdev/hv-lang) compiler (`hvc`) imports `.hln` packages directly via `-I <path/to/hllibs>/<pkg>/src`. See [HV Compatibility](HV-Compatibility) for which packages pass `--policy=strict`, which have been run live inside a Linux Target sandbox, and which require `--allow-trusted-ffi` or plain H host code.

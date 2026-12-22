@@ -1,14 +1,14 @@
 # Game and Simulation
 
-This guide covers the math, physics, ECS, audio, and controller input packages in [`buntatoes/hllibs`](https://github.com/buntatoes/hllibs).
+This guide covers the math, physics, ECS, audio, and controller input packages in [`hlangdev/hllibs`](https://github.com/hlangdev/hllibs).
 
 | Package | Purpose | Memory Model |
 | :--- | :--- | :--- |
-| [`hl_linalg`](../hl_linalg) | 2D/3D/4D vectors, `Mat3`/`Mat4`, quaternions, rays, planes, frustums, AABBs, and `F64` variants | `@[nogc]` `@[repr(C)]` value structs |
-| [`hl_physics`](../hl_physics) | 2D/3D collision shapes, sweeps, flat BVH, sequential-impulse rigid-body worlds, and optional GPU batched ray-sphere queries | `@[nogc]` shapes/queries; manual-free `Bvh`; GC worlds; optional `hlgpu` batch |
-| [`hl_ecs`](../hl_ecs) | Generational entities, sparse-set component stores, change ticks, queries, hierarchy, and scheduler | GC-managed stores; zero-GC `*_into` query slices |
-| [`hl_audio`](../hl_audio) | Sample DSP, WAV/QOA/FLAC codecs, biquad/delay/reverb, 3D spatial audio, ring buffer, mixer, OS sinks | `@[nogc]` DSP/spatial math; GC clips/mixer |
-| [`hl_gamepad`](../hl_gamepad) | Normalized gamepad state with IMU/battery, SDL2/3 `gamecontrollerdb.txt` mappings, USB HID decoders, Linux/FreeBSD `evdev`, Windows XInput & macOS IOKit probes, `InputMap`, `GamepadManager` | `@[nogc]` deadzones & USB HID decoders; GC manager/actions |
+| [`hl_linalg`](https://github.com/hlangdev/hllibs/tree/main/hl_linalg) | 2D/3D/4D vectors, `Mat3`/`Mat4`, quaternions, rays, planes, frustums, AABBs, and `F64` variants | `@[nogc]` `@[repr(C)]` value structs |
+| [`hl_physics`](https://github.com/hlangdev/hllibs/tree/main/hl_physics) | 2D/3D collision shapes, sweeps, flat BVH, sequential-impulse rigid-body worlds, and optional GPU batched ray-sphere queries | `@[nogc]` shapes/queries; manual-free `Bvh`; GC worlds; optional `hlgpu` batch |
+| [`hl_ecs`](https://github.com/hlangdev/hllibs/tree/main/hl_ecs) | Generational entities, sparse-set component stores, change ticks, queries, hierarchy, and scheduler | GC-managed stores; zero-GC `*_into` query slices |
+| [`hl_audio`](https://github.com/hlangdev/hllibs/tree/main/hl_audio) | Sample DSP, WAV/QOA/FLAC codecs, biquad/delay/reverb, 3D spatial audio, ring buffer, mixer, OS sinks | `@[nogc]` DSP/spatial math; GC clips/mixer |
+| [`hl_gamepad`](https://github.com/hlangdev/hllibs/tree/main/hl_gamepad) | Normalized gamepad state with IMU/battery, SDL2/3 `gamecontrollerdb.txt` mappings, USB HID decoders, Linux/FreeBSD `evdev`, Windows XInput & macOS IOKit probes, `InputMap`, `GamepadManager` | `@[nogc]` deadzones & USB HID decoders; GC manager/actions |
 
 Each package can be pinned individually (`hlpkg pin hl_linalg`, then `import "hl_linalg" as la`) or imported through a monorepo pin (`hlpkg pin hllibs`, then `import "hllibs/hl_linalg" as la`).
 
