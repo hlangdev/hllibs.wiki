@@ -74,7 +74,7 @@ Declarative command-line parser for flags, typed options, validation constraints
 
 ### Capabilities (`import "hl_cli" as cli`)
 
-- **Builders (`CliApp`, `Subcommand`, `ArgDef`, `ArgGroup`):**
+- **Builders** (`CliApp`, `Subcommand`, `ArgDef`, `ArgGroup`):
   - Flags: `flag`, `global_flag`, and `count_flag` (repeatable counted flags like `-vvv`).
   - Options: `opt`, `global_opt`, `multi_opt`, `i64_opt`, `f64_opt`, `choice_opt`, and `add_arg` with constructors (`flag_arg`, `count_arg`, `opt_arg`, `multi_opt_arg`, `i64_arg`, `f64_arg`, `choice_arg`, `pos_arg`, `rest_pos_arg`).
   - `ArgDef` modifiers: `with_i64_range`, `with_f64_range`, `with_delimiter`, `with_default_missing`, `with_value_name`, `with_choices`, `with_hidden`, `with_alias`, `with_multiple`, and `with_global`.
@@ -132,9 +132,9 @@ Proleptic Gregorian calendar dates, fixed-offset and IANA/TZif datetimes, durati
 
 - **Types:** `Date`, `TimeOfDay`, `DateTime` (with `offset_sec: I32`), `Duration`, `IsoWeek`, `DateRange`, `DateTimeRange`, `TimeZone`, `TzInfo`, `PosixTzRule`, and `@[repr(I32)]` `Weekday` (`0` = Sunday .. `6` = Saturday). `Date`, `TimeOfDay`, `DateTime`, and `Duration` support `==`, `<`, `<=`, `>`, `>=`, and `compare`; `Duration` supports arithmetic operators.
 - **Validated constructors:** `make_date`, `make_time`, `make_datetime`, `datetime_from_parts`, `from_iso_week`, `duration_ms`, `duration_seconds`, `duration_minutes`, `duration_hours`, `duration_days`.
-- **`@[nogc]` calendar and timestamp math:** `is_leap_year`, `days_in_month`, `weekday`, `datetime_weekday`, `day_of_year`, `iso_week`, `nth_weekday_of_month`, `last_weekday_of_month`, `add_business_days`, `business_days_between`, `start_of_week`, `end_of_week`, `start_of_year`, `end_of_year`, `from_unix_ms`, `to_unix_ms`, `from_unix_ns`, `to_unix_ns`, `to_utc`, `with_offset`, `add_seconds`, `add_days`, `add_days_date`, `add_months`, `add_months_date`, `add_years`, `add_duration`, `diff`, `now_utc`.
-- **Timezones (`hl_datetime/tzif`, re-exported):** RFC 8536 TZif v1–v4 binary parser (`parse_tzif`), POSIX TZ rule parser and evaluator (`parse_posix_tz`, including negative DST and southern-hemisphere rules), host zoneinfo loader (`load_timezone` checking `/usr/share/zoneinfo/` and `/var/db/timezone/zoneinfo/` with fallback to 52 bundled static IANA zones via `builtin_timezone` / `builtin_timezone_names`), and conversion/query APIs (`offset_at`, `is_dst_at`, `abbr_at`, `to_timezone`, `from_local_in_timezone`).
-- **Text codecs (`hl_datetime/format`, re-exported):** `parse_date`, `parse_time`, `parse_rfc3339`, `format_rfc3339` (`Z`, `+HH:MM`, `-HH:MM`, optional fractional milliseconds), `parse_rfc2822`, `format_rfc2822`, `parse_http_date` (IMF-fixdate, RFC 850, ANSI C asctime), `format_http_date` (RFC 9110 IMF-fixdate), `format_pattern`, `parse_pattern`, `parse_iso_duration`, `format_iso_duration`, and `format_human_duration`.
+- **`@[nogc]` calendar and timestamp math**: `is_leap_year`, `days_in_month`, `weekday`, `datetime_weekday`, `day_of_year`, `iso_week`, `nth_weekday_of_month`, `last_weekday_of_month`, `add_business_days`, `business_days_between`, `start_of_week`, `end_of_week`, `start_of_year`, `end_of_year`, `from_unix_ms`, `to_unix_ms`, `from_unix_ns`, `to_unix_ns`, `to_utc`, `with_offset`, `add_seconds`, `add_days`, `add_days_date`, `add_months`, `add_months_date`, `add_years`, `add_duration`, `diff`, `now_utc`.
+- **Timezones** (`hl_datetime/tzif`, re-exported): RFC 8536 TZif v1–v4 binary parser (`parse_tzif`), POSIX TZ rule parser and evaluator (`parse_posix_tz`, including negative DST and southern-hemisphere rules), host zoneinfo loader (`load_timezone` checking `/usr/share/zoneinfo/` and `/var/db/timezone/zoneinfo/` with fallback to 52 bundled static IANA zones via `builtin_timezone` / `builtin_timezone_names`), and conversion/query APIs (`offset_at`, `is_dst_at`, `abbr_at`, `to_timezone`, `from_local_in_timezone`).
+- **Text codecs** (`hl_datetime/format`, re-exported): `parse_date`, `parse_time`, `parse_rfc3339`, `format_rfc3339` (`Z`, `+HH:MM`, `-HH:MM`, optional fractional milliseconds), `parse_rfc2822`, `format_rfc2822`, `parse_http_date` (IMF-fixdate, RFC 850, ANSI C asctime), `format_http_date` (RFC 9110 IMF-fixdate), `format_pattern`, `parse_pattern`, `parse_iso_duration`, `format_iso_duration`, and `format_human_duration`.
 
 ### Limits
 
@@ -168,7 +168,7 @@ end
 
 ## `hltensor`
 
-Tensor compression, block and super-block quantization, CPU SIMD and Vulkan `TensorGpu` GEMV/GEMM kernels, streaming `.safetensors` / `HLTS` I/O, BPE tokenization, and Transformer inference. Manual page: `man 3 hltensor`.
+Tensor compression, block and super-block quantization, CPU SIMD and Vulkan `TensorGpu` GEMV/GEMM + single-submit decode graph, mixed-precision VRAM planning, streaming `.safetensors` / `HLTS` I/O, BPE tokenization, and dense, hybrid Mamba-2/MoE (`nemotron_h`), and Qwen3-MoE Transformer inference (`0.3.0+`). Manual page: `man 3 hltensor`.
 
 ### Modules
 
@@ -177,13 +177,14 @@ Tensor compression, block and super-block quantization, CPU SIMD and Vulkan `Ten
 | `hltensor` | Unified public API re-exporting plane, quant, gpu (`open_tensor_gpu`), safetensors, tokenizer, weights, model, and sampler functions |
 | `hltensor/plane`, `hltensor/tans` | `@[nogc]` `BF16`/`FP16`/`FP32` scalar and buffer conversions, byte-plane splitting (`bf16_split_forward`/`inverse`, `fp16_split_*`, `fp32_split_*`), `PlanePool`, and lossless `HLT1` packing (`bf16_pack_slice`, `fp16_pack_slice`, `fp32_pack_slice`, `hlt1_unpack_slice`) |
 | `hltensor/quant`, `hltensor/simd_x86`, `hltensor/simd_arm64` | `Q8_0`, `Q4_0`, `Q8_K`, `Q4_K`, and repacked (`Q8_K_REP`, `Q4_K_REP`) quantize/dequantize kernels, `MetricsAccum`, `compare_f32_tensors`, `QuantPool` (`quantize_dispatch`, `repack_dispatch`, `gemv_dispatch`, `gemm_dispatch`), and runtime x86_64 AVX2/AVX-512 VNNI + ARM64 NEON dispatch (Linux and FreeBSD, with BSD Make and GNU Make support) |
-| `hltensor/gpu` | Vulkan 1.1+ compute backend (`TensorGpu`, `GpuWeightBuffer`, `open_tensor_gpu`) built on `hlgpu` with VRAM-resident `FP32`, `Q8_0`, and `Q4_0` GEMV (`upload_weights_*`, `gemv_resident`, `gemv_f32`/`q8_0`/`q4_0` matching `quant.hln` block layouts with zero repacking), register-tiled `matmul_f32`, `batched_matmul_f32`, `rmsnorm`, `softmax`, `swiglu`, and `apply_rope` |
-| `hltensor/safetensors`, `hltensor/weights` | Streaming `inspect_safetensors_file`, `resolve_safetensors_shards`, `pack_safetensors_file`, `pack_safetensors_quant_file`, `unpack_safetensors_file`, `eval_safetensors_file`, `load_config_json`, `load_transformer_weights` |
-| `hltensor/tokenizer`, `hltensor/model`, `hltensor/sample` | `load_tokenizer_json`, `parse_tokenizer_json_str`, `BpeTokenizer`, `TransformerSession`, `new_transformer_session`, `new_sampler_config`, `format_chat_prompt`, `format_chat_followup`, `generate_from_session`, `run_transformer_eval_suite` |
+| `hltensor/gpu`, `hltensor/gpu_graph`, `hltensor/vram_planner` | Vulkan 1.1+ compute backend (`TensorGpu`, `GpuWeightBuffer`, `open_tensor_gpu`) built on `hlgpu` with VRAM-resident `FP32`, `Q8_0`, and `Q4_0` GEMV (`upload_weights_*`, `gemv_resident`, `gemv_f32`/`q8_0`/`q4_0` matching `quant.hln` block layouts with zero repacking), register-tiled `matmul_f32`, `batched_matmul_f32`, `rmsnorm`, `softmax`, `swiglu`, and `apply_rope`; `gpu_graph` single-submit Vulkan decode forward graph (VRAM-resident weights, activations, and per-layer KV caches); `vram_planner` mixed-precision VRAM auto-fill planner and bit-exact BF16 residual codecs over HLG1 |
+| `hltensor/safetensors`, `hltensor/weights` | Streaming `inspect_safetensors_file`, `resolve_safetensors_shards`, `pack_safetensors_file`, `pack_safetensors_quant_file`, `unpack_safetensors_file`, `eval_safetensors_file`, `load_config_json` (including nested `text_config` parsing, multimodal `model.language_model.*`/`language_model.model.*` prefix stripping with vision-tower skipping, and optional `self_attn.gate_proj.weight`), `load_transformer_weights` |
+| `hltensor/tokenizer`, `hltensor/model`, `hltensor/sample` | `load_tokenizer_json`, `parse_tokenizer_json_str`, `BpeTokenizer`, `TransformerSession`, `new_transformer_session`, `@[nogc]` hybrid-attention and state-space kernels (`rmsnorm_noscale`, `rmsnorm_unit_offset`, `gqa_attention_decode_window`, `sigmoid_gate_inplace`, `apply_logit_softcap_inplace`, `relu2_inplace`, `mamba2_step_nogc`, `moe_route_sigmoid_topk`), `new_sampler_config`, `format_chat_prompt`, `format_chat_followup`, `generate_from_session`, `run_transformer_eval_suite` |
+| `hltensor/nemotron`, `hltensor/qwen3_moe` | Standalone `nemotron_h` (`M`/`E`/`*` Mamba-2 + Squared-ReLU MoE + NoPE GQA) loader/forward runtime (`nemotron.hln`) and `qwen3_moe` decoder loader with QK-Norm, NeoX RoPE, softmax top-k routing, pinned non-expert VRAM weights, LRU VRAM expert cache, and parallel CPU `QuantPool` cold-miss streaming (`qwen3_moe.hln`) |
 
 ### Limits
 
-- `TensorGpu` (`hltensor/gpu`) accelerates standalone `FP32`/`Q8_0`/`Q4_0` GEMV, `FP32` GEMM, batched GEMM, RMSNorm, Softmax, SwiGLU, and RoPE on Vulkan 1.1+ GPUs via sibling `hlgpu` (returning `nil` from `open_tensor_gpu()` when no compute device is present); full `TransformerSession` CLI generation still runs on CPU (x86_64 AVX2/AVX-512 VNNI, ARM64 NEON, or scalar fallback).
+- `TensorGpu` (`hltensor/gpu`) and `gpu_graph` accelerate standalone `FP32`/`Q8_0`/`Q4_0` GEMV, `FP32` GEMM, batched GEMM, RMSNorm, Softmax, SwiGLU, RoPE, and single-submit Vulkan decode on Vulkan 1.1+ GPUs via sibling `hlgpu` (returning `nil` from `open_tensor_gpu()` when no compute device is present); CPU paths run via x86_64 AVX2/AVX-512 VNNI, ARM64 NEON, or scalar fallback.
 - The CLI KV-cache defaults to `min(model_max, 4096)` tokens unless overridden with `--ctx <N>`.
 - Cross-codec, cold-DRAM CPU, and Vulkan `TensorGpu` matrix benchmarks live in sibling package `hl_zbench` (`hl-zbench --tensor`).
 

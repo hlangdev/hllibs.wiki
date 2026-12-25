@@ -24,12 +24,12 @@ Pure-H cryptographic primitives covering hashes, MACs, KDFs, AEAD ciphers, class
 
 | Import path | Key exports |
 | :--- | :--- |
-| `hl_crypto` | Top-level re-exports (including all ML-KEM, X-Wing, and ML-DSA entry points) plus `random_bytes`, `random_key32`, `random_nonce12`, `random_nonce24`, `constant_time_eq` |
+| `hl_crypto` | Top-level re-exports (including HMAC, BLAKE3 hex, Argon2id verify, ML-KEM, X-Wing, and ML-DSA entry points) plus `random_bytes`, `random_key32`, `random_nonce12`, `random_nonce24`, `constant_time_eq` |
 | `hl_crypto/sha512` | FIPS 180-4 SHA-384 and SHA-512 (`hash`, `hash_bytes`, `hash_str`, `sha384_hash`, `sha384_hash_bytes`, `@[nogc]` streaming `Sha512State`) |
 | `hl_crypto/sha3` | FIPS 202 `sha3_256*`, `sha3_512*`, `shake128`, `shake256`, `keccak_f1600`, and streaming `KeccakState` |
-| `hl_crypto/hmac` | RFC 2104 / RFC 4231 `hmac_sha256`, `hmac_sha512`, `hmac_sha256_hex`, `hmac_sha512_hex`, `@[nogc]` `HmacSha256State`, `constant_time_eq` |
+| `hl_crypto/hmac` | RFC 2104 / RFC 4231 `hmac_sha256`, `hmac_sha512`, `hmac_sha256_hex`, `hmac_sha512_hex`, `@[nogc]` `HmacSha256State`, `@[nogc]` streaming `HmacSha512State` (`hmac_sha512_init`), `constant_time_eq` |
 | `hl_crypto/hkdf` | RFC 5869 `hkdf_sha256_extract`, `hkdf_sha256_expand`, `hkdf_sha256` |
-| `hl_crypto/kdf` | RFC 5869 `hkdf_sha512*` and RFC 8018 `pbkdf2_hmac_sha256`, `pbkdf2_hmac_sha512` |
+| `hl_crypto/kdf` | RFC 5869 `@[nogc]` `hkdf_sha512_extract` / `hkdf_sha512*` and RFC 8018 `pbkdf2_hmac_sha256`, `pbkdf2_hmac_sha512` |
 | `hl_crypto/argon2` | RFC 9106 Argon2id (`argon2id_hash`, `argon2id_hash_with_ad`) with internal RFC 7693 BLAKE2b |
 | `hl_crypto/blake3` | BLAKE3 256-bit `hash`, `hash_hex`, `keyed_hash`, `keyed_hash32`, `derive_key`, `@[nogc]` streaming `Blake3Hasher` |
 | `hl_crypto/chacha20_poly1305` | RFC 8439 ChaCha20, Poly1305 (`Poly1305State`), combined/detached AEAD `seal`/`open`, and HChaCha20 / XChaCha20-Poly1305 (`xchacha20_seal*`, `xchacha20_open*`) |

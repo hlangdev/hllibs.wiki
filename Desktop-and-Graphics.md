@@ -1,6 +1,6 @@
 # Desktop and Graphics
 
-This guide covers the nine `hllibs` packages for desktop windowing, GPU compute, 2D/3D rendering, immediate-mode GUIs, GPU shaders, Vulkan demos, image codecs, glTF 2.0 assets, and terminal user interfaces:
+This guide covers the ten `hllibs` packages for desktop windowing, GPU compute, 2D/3D rendering, immediate-mode GUIs, GPU shaders, Vulkan demos, image codecs, glTF 2.0 assets, terminal user interfaces, and multi-language repository visualization:
 
 - [`hlwin`](#hlwin)
 - [`hlgpu`](#hlgpu)
@@ -11,6 +11,7 @@ This guide covers the nine `hllibs` packages for desktop windowing, GPU compute,
 - [`hl_image`](#hl_image)
 - [`hl_gltf`](#hl_gltf)
 - [`hl_tui`](#hl_tui)
+- [`hl_prism`](#hl_prism)
 
 ---
 
@@ -32,11 +33,11 @@ Windowing and input library with a unified `@[nogc]` API across Wayland, X11/XWa
 
 ### Capabilities and Behavior
 
-- **Wayland (`hlwin/wayland`)**: Speaks the Wayland binary wire protocol directly over AF_UNIX without `libwayland-client`, using platform-aware socket/control-message definitions across Linux, FreeBSD, and macOS. Supports double-buffered `wl_shm`, `xdg-shell` (including `xdg_toplevel.set_app_id(title)`), optional `zxdg_decoration_manager_v1` server-side decorations (KDE KWin / Hyprland), `wp_cursor_shape_v1` with deferred cursor guarding when `wp_cursor_shape_device_v1` or `wl_pointer.enter` is absent (GNOME Mutter), `wp_fractional_scale_v1`, `wp_linux_drm_syncobj_v1` detection, `zwp_relative_pointer_manager_v1` / `zwp_pointer_constraints_v1` pointer lock (with automatic cursor hiding and restoration), and `wl_data_device_manager` clipboard selection.
-- **X11 / XWayland (`hlwin/x11`)**: Loads `libX11.so.6` (including FreeBSD `/usr/local/lib/libX11.so.6` and `libX11.so` fallback paths) dynamically at runtime with pointer grab/warp lock, blank hidden cursor support, and `CLIPBOARD` selection support.
-- **Win32 (`hlwin/win32`)**: Loads `user32.dll`, `gdi32.dll`, and `kernel32.dll` via `std/ffi`. Compiles on non-Windows targets and reports unavailable via `win32_is_available` when Win32 DLLs are absent.
-- **macOS Cocoa (`hlwin/cocoa`)**: Loads `libobjc.A.dylib`, `AppKit.framework`, and `CoreGraphics.framework` dynamically via `std/ffi` under `@[cfg(macos)]`, providing software pixel-buffer presentation, fullscreen, pointer lock, clipboard, cursor hiding, and keyboard/mouse events. Compiles as zero-overhead stubs on non-macOS targets where `cocoa_is_available()` returns `false`.
-- **Input (`WinInput`)**: Tracks mouse button states, pointer coordinates (`mouse_x`, `mouse_y`), per-pump deltas (`mouse_dx`, `mouse_dy`), horizontal/vertical scroll (`scroll_x`, `scroll_y`), pointer focus (`mouse_inside`), window focus (`window_focused` / `window_is_focused`), 256-bit held-key bitset (`keys_down`, `window_key_down`, `win_key_*`) cleared automatically on focus loss, modifiers (`shift_down`, `ctrl_down`, `alt_down`, `super_down`), UTF-8 text (`text_utf8`, `text_len`), editing/navigation key edges (`key_enter`, `key_backspace`, `key_delete`, `key_tab`, `key_left`, `key_right`, `key_up`, `key_down`, `key_home`, `key_end`, `key_escape`, `f11_pressed`), and Ctrl shortcuts (`win_input_ctrl_shortcut`).
+- **Wayland** (`hlwin/wayland`): Speaks the Wayland binary wire protocol directly over AF_UNIX without `libwayland-client`, using platform-aware socket/control-message definitions across Linux, FreeBSD, and macOS. Supports double-buffered `wl_shm`, `xdg-shell` (including `xdg_toplevel.set_app_id(title)`), optional `zxdg_decoration_manager_v1` server-side decorations (KDE KWin / Hyprland), `wp_cursor_shape_v1` with deferred cursor guarding when `wp_cursor_shape_device_v1` or `wl_pointer.enter` is absent (GNOME Mutter), `wp_fractional_scale_v1`, `wp_linux_drm_syncobj_v1` detection, `zwp_relative_pointer_manager_v1` / `zwp_pointer_constraints_v1` pointer lock (with automatic cursor hiding and restoration), and `wl_data_device_manager` clipboard selection.
+- **X11 / XWayland** (`hlwin/x11`): Loads `libX11.so.6` (including FreeBSD `/usr/local/lib/libX11.so.6` and `libX11.so` fallback paths) dynamically at runtime with pointer grab/warp lock, blank hidden cursor support, and `CLIPBOARD` selection support.
+- **Win32** (`hlwin/win32`): Loads `user32.dll`, `gdi32.dll`, and `kernel32.dll` via `std/ffi`. Compiles on non-Windows targets and reports unavailable via `win32_is_available` when Win32 DLLs are absent.
+- **macOS Cocoa** (`hlwin/cocoa`): Loads `libobjc.A.dylib`, `AppKit.framework`, and `CoreGraphics.framework` dynamically via `std/ffi` under `@[cfg(macos)]`, providing software pixel-buffer presentation, fullscreen, pointer lock, clipboard, cursor hiding, and keyboard/mouse events. Compiles as zero-overhead stubs on non-macOS targets where `cocoa_is_available()` returns `false`.
+- **Input** (`WinInput`): Tracks mouse button states, pointer coordinates (`mouse_x`, `mouse_y`), per-pump deltas (`mouse_dx`, `mouse_dy`), horizontal/vertical scroll (`scroll_x`, `scroll_y`), pointer focus (`mouse_inside`), window focus (`window_focused` / `window_is_focused`), 256-bit held-key bitset (`keys_down`, `window_key_down`, `win_key_*`) cleared automatically on focus loss, modifiers (`shift_down`, `ctrl_down`, `alt_down`, `super_down`), UTF-8 text (`text_utf8`, `text_len`), editing/navigation key edges (`key_enter`, `key_backspace`, `key_delete`, `key_tab`, `key_left`, `key_right`, `key_up`, `key_down`, `key_home`, `key_end`, `key_escape`, `f11_pressed`), and Ctrl shortcuts (`win_input_ctrl_shortcut`).
 
 ### Limits
 
@@ -62,7 +63,7 @@ Standalone pure-H Vulkan 1.1+ compute runtime, SPIR-V 1.3 kernel builder, struct
 
 - **SPIR-V 1.3 `KernelBuilder`**: Emits `GLCompute` SPIR-V 1.3 modules directly in H with storage buffers (`F32`/`F64`/`I32`/`U32`/`I64`/`U64`/`F16` and `Vec4[F32]`), push constants, specialization constants (`spec_const_*`), workgroup shared memory, structured `if`/`else` and loops, control/memory barriers, buffer atomics (including CAS-loop `atomic_add_f32_buffer`), subgroup/wavefront built-ins and operations, and `GLSL.std.450` math intrinsics.
 - **Runtime & Memory Management**: Multi-GPU enumeration (`gpu_enumerate_devices`), persistent host-visible buffer mapping, reusable staging buffers for device-local transfers, 64 MiB slab and coalescing free-list `VkDeviceMemory` sub-allocator (`memory_stats()`), `VkPipelineCache` disk persistence (`save_pipeline_cache`, `load_pipeline_cache`), named in-memory pipeline caching (`get_or_create_pipeline`), hardware `VkQueryPool` timestamps (`write_timestamp`, `timestamp_ns`, `timestamp_ms`), async submission (`begin_compute_async`, `submit_async`, `GpuFence`), indirect dispatch (`dispatch_indirect`), buffer sub-range bindings (`BufferBinding`, `dispatch_ranges`), and external Vulkan context attachment (`gpu_create_device_from_vulkan`, `wrap_external_buffer`) for zero-copy sharing with `hlgraphics`.
-- **Built-in Kernels (`hlgpu/kernels`)**: `vec_add_f32`, `saxpy_f32`, `relu_f32`, `gelu_f32`, `silu_f32`, `sigmoid_f32`, `swiglu_f32`, `rope_f32`, `softmax_f32`, `rmsnorm_f32`, `layernorm_f32`, `transpose_f32`, `matmul_f32` (tiled shared memory), `matmul_reg_f32` (2D 4x4 register-tiled), `batched_matmul_f32`, `gemv_f32`, `gemv_q8_0_f32` (36-byte block ABI), `gemv_q4_0_f32` (20-byte block ABI), `dot_f32`, `reduce_sum_f32`, `reduce_max_f32`, `reduce_sum_subgroup_f32`, `prefix_sum_u32`, and `histogram_u32`.
+- **Built-in Kernels** (`hlgpu/kernels`): `vec_add_f32`, `saxpy_f32`, `relu_f32`, `gelu_f32`, `silu_f32`, `sigmoid_f32`, `swiglu_f32`, `rope_f32`, `softmax_f32`, `rmsnorm_f32`, `layernorm_f32`, `transpose_f32`, `matmul_f32` (tiled shared memory), `matmul_reg_f32` (2D 4x4 register-tiled), `batched_matmul_f32`, `gemv_f32`, `gemv_q8_0_f32` (36-byte block ABI), `gemv_q4_0_f32` (20-byte block ABI), `dot_f32`, `reduce_sum_f32`, `reduce_max_f32`, `reduce_sum_subgroup_f32`, `prefix_sum_u32`, and `histogram_u32`.
 
 ### Example
 
@@ -122,8 +123,8 @@ Low-level `@[nogc]` 2D canvas, typography, CPU/Vulkan 3D offscreen and swapchain
 | `hlgraphics` | Package root importing all submodules |
 | `hlgraphics/color` | ARGB8888 color math, alpha blending, interpolation, and dark/light themes |
 | `hlgraphics/font8x8` | Embedded 8x8 ASCII fallback bitmap font |
-| `hlgraphics/font` | Dynamic `libfreetype.so.6` glyph rasterizer (with FreeBSD `/usr/local/lib/` library and font lookup paths), `@[nogc]` UTF-8 codepoint decoding, 1024-entry Unicode glyph cache (2 MB alpha pool), 16 size/weight buckets (`10, 11, 12, 13, 14, 16, 18, 24` px regular and bold), and Roboto + `FT_Get_Char_Index`-based DejaVu fallback |
-| `hlgraphics/canvas` | `@[nogc]` 2D ARGB8888 framebuffer renderer (including `*_parallel` variants), SDF shapes, clip stack, gradients, shadows, anti-aliased lines and checkmarks (`canvas_draw_line_aa`, `canvas_draw_checkmark`), FreeType text (`canvas_draw_text_px`), and PPM export |
+| `hlgraphics/font` | Dynamic `libfreetype.so.6` glyph rasterizer (with FreeBSD `/usr/local/lib/` library and font lookup paths), `@[nogc]` UTF-8 codepoint decoding, 1024-entry Unicode glyph cache (2 MB alpha pool), 96-bucket size/weight/family cache (sans-serif, monospace, and editorial serif discovery across Noto Serif, Liberation Serif, DejaVu Serif, FreeSerif, and Georgia), family-aware `font_draw_raw_family`/`font_measure_raw_family`, and Roboto + `FT_Get_Char_Index`-based DejaVu fallback |
+| `hlgraphics/canvas` | `@[nogc]` 2D ARGB8888 framebuffer renderer (including `*_parallel` variants), SDF shapes, clip stack, gradients, shadows, anti-aliased lines and checkmarks (`canvas_draw_line_aa`, `canvas_draw_checkmark`), FreeType text (`canvas_draw_text_px`, `canvas_draw_styled_text_px`, `canvas_measure_styled_text_px`, `canvas_draw_serif_px`, `canvas_measure_serif_px`), and PPM export |
 | `hlgraphics/gpu` | Dynamic `libvulkan.so.1` device probe (`gpu_probe_system`) and WSI quirk classification for AMD, NVIDIA, Intel, Apple, and `llvmpipe` |
 | `hlgraphics/render3d` | `@[nogc]` 3D math (`Vec3`, `Mat4`), procedural meshes (`Mesh3D`, `MeshKind`), `ParticleSystem`, and CPU Z-buffer Blinn-Phong renderer (`CpuRenderer3D`) |
 | `hlgraphics/vk` | Hardware-accelerated Vulkan 3D offscreen renderer (`VkRenderer3D` with `B8G8R8A8_UNORM` + `D32_SFLOAT` targets, `VERTEX_BUFFER_BIT | STORAGE_BUFFER_BIT` vertex buffer, solid/wireframe/custom SPIR-V pipelines, and canvas readback) |
@@ -148,16 +149,17 @@ Immediate-mode GUI toolkit built on `hlwin`, `hlgraphics`, and `hlshaders`.
 
 | Import Path | Contents |
 | :--- | :--- |
-| `hlgui` | Package root re-exporting `InputState`, `Ui`/`UiCtx`, `TableColumn`, `TableResult`, `ToastKind`, theme presets (`theme_dark`, `theme_light`, `theme_high_contrast`, `theme_with_accent`), and `color_to_hex_string` |
-| `hlgui/theme` | `@[nogc]` theme presets (`theme_dark`, `theme_light`, `theme_high_contrast`, `theme_with_accent`) |
-| `hlgui/widgets_ext` | Supporting types and helpers for extended widgets (`TableColumn`, `TableResult`, `ToastKind`, `TreeNodeState`, `SplitState`, `TableState`, `NumberDragState`, `MultilineState`, `color_to_hex_string`) |
-| `hlgui/ui` | `LayoutFrame`, `ScrollState`, `TextEditState`, `InputState`, and `Ui` immediate-mode widget renderer |
+| `hlgui` | Package root re-exporting `InputState`, `Ui`/`UiCtx`, `ThemeStyle`, `ThemePack`, all 11 built-in theme presets, preset registry helpers, TOML/JSON theme I/O, `TableColumn`, `TableResult`, `ToastKind`, `BarSegment`, `TreemapItem`, `GraphNode`, `GraphEdge`, and `color_to_hex_string` |
+| `hlgui/theme` | 11 `@[nogc]` built-in theme presets (`theme_dark`, `theme_light`, `theme_midnight`, `theme_warm_paper`, `theme_high_contrast`, `theme_cinema`, `theme_bauhaus`, `theme_linen`, `theme_telemetry`, `theme_bento`, `theme_monochrome`), `theme_with_accent`, structural `ThemeStyle` tokens (`border_width`, `panel_padding`, `item_gap`, `shadow_blur`, `heading_font`, `body_font`, `show_accent_bar`), `ThemePack`, `theme_style_default`/`by_index`, `theme_pack_by_index`/`by_name`, and unified preset registry helpers (`theme_preset_count`, `theme_by_index`, `theme_preset_name`, `theme_preset_slug`, `theme_index_from_name`, `theme_by_name`, `theme_list_help`) |
+| `hlgui/theme_io` | External TOML and JSON `ThemePack` parsing, serialization, and XDG/APPDATA theme directory discovery (`theme_parse_toml`, `theme_parse_json`, `theme_load_file`, `theme_to_toml`, `theme_to_json`, `theme_user_dirs`, `theme_discover_catalog`, `theme_resolve_spec`) |
+| `hlgui/widgets_ext` | Supporting types and helpers for extended and dashboard widgets (`TableColumn`, `TableResult`, `ToastKind`, `TreeNodeState`, `SplitState`, `TableState`, `NumberDragState`, `MultilineState`, `BarSegment`, `TreemapItem`, `GraphNode`, `GraphEdge`, `color_to_hex_string`) |
+| `hlgui/ui` | `LayoutFrame`, `ScrollState`, `TextEditState`, `InputState`, and `Ui` immediate-mode widget renderer (`begin_frame`, `begin_frame_styled`, `begin_frame_pack`, theme-aware corner radii) |
 
 ### Containers, Widgets, and Input
 
-- **Themes, HiDPI, and shortcuts**: `theme_dark`, `theme_light`, `theme_high_contrast`, and `theme_with_accent`; HiDPI layout scaling (`set_scale`, `scale`, `scaled_i32`); and modifier-aware keyboard shortcuts (`shortcut(ctrl, shift, alt, key)`).
+- **Themes, `ThemePack`, HiDPI, and shortcuts**: 11 built-in `@[nogc]` presets (`Dark`, `Light`, `Midnight`, `Warm Paper`, `High Contrast`, `Cinema`, `Bauhaus`, `Linen`, `Telemetry`, `Bento`, `Monochrome`) plus `theme_with_accent`; structural `ThemeStyle` tokens + `ThemePack` (`Ui.begin_frame_styled`, `Ui.begin_frame_pack`); external `.toml`/`.json` theme files and user theme directory discovery (`hlgui/theme_io`); HiDPI layout scaling (`set_scale`, `scale`, `scaled_i32`); and modifier-aware keyboard shortcuts (`shortcut(ctrl, shift, alt, key)`).
 - **Containers, splitters, and clipping**: `vstack`, `hstack`, `columns`, `panel`, `panel_w`, `scroll_area` (`push_clip`, `pop_clip`, `current_clip`, wheel scrolling, clamping, and scrollbars), draggable `split_h` / `split_v` splitters (`get_split_ratio`, `set_split_ratio`), and `modal` (dimmed backdrop, centered dialog, close button, and `Escape` dismissal).
-- **Controls, tooling widgets, and overlays**: `header_bar`, `menu_bar` / `menu` / `menu_group` / `menu_item`, `tabs`, `combo_box` (deferred overlay dropdown), `context_menu` / `context_menu_for` (right-click deferred popup), `tooltip` / `tooltip_for` / `tooltip_for_last`, `toast` (`ToastKind`: `info`, `success`, `warning`, `error`), `table` (`TableColumn`, `TableResult`, sortable headers, selectable rows), `tree_node` (`set_tree_open`, `is_tree_open`), `color_picker` (RGBA sliders, swatch, `#RRGGBB` readout), `number_drag_i64` / `number_drag_f32` numeric scrubbers, `multiline_text_input` (optional line numbers, scrolling, CRLF-aware cursor navigation and editing), `sparkline`, `plot_lines`, `button`, `compact_button`, `accent_button`, `toggle`, `checkbox`, `slider`, `progress_bar`, `label`, `muted_label`, `heading`, `subheading`, `kv_row`, `badge`, `separator`, `gradient_preview`, `viewport_box`, and `text_input` (UTF-8 cursor movement, `Shift` selection, `Backspace`/`Delete`, `Home`/`End`, and `Ctrl+A`/`Ctrl+C`/`Ctrl+X`/`Ctrl+V`).
+- **Controls, tooling, dashboard widgets, and overlays**: `header_bar`, `menu_bar` / `menu` / `menu_group` / `menu_item`, `tabs`, `combo_box` (deferred overlay dropdown), `context_menu` / `context_menu_for` (right-click deferred popup), `tooltip` / `tooltip_for` / `tooltip_for_last`, `toast` (`ToastKind`: `info`, `success`, `warning`, `error`), `table` (`TableColumn`, `TableResult`, sortable headers, selectable rows), `tree_node` (`set_tree_open`, `is_tree_open`), `color_picker` (RGBA sliders, swatch, `#RRGGBB` readout), `number_drag_i64` / `number_drag_f32` numeric scrubbers, `multiline_text_input` (optional line numbers, scrolling, CRLF-aware cursor navigation and editing), `search_input`, `stat_card`, `pill_tag`, `stacked_bar`, `donut_chart`, `treemap`, `node_graph`, `sparkline`, `plot_lines`, `button`, `compact_button`, `accent_button`, `toggle`, `checkbox`, `slider`, `progress_bar`, `label`, `muted_label`, `heading`, `subheading`, `kv_row`, `badge`, `separator`, `gradient_preview`, `viewport_box`, and `text_input` (UTF-8 cursor movement, `Shift` selection, `Backspace`/`Delete`, `Home`/`End`, and `Ctrl+A`/`Ctrl+C`/`Ctrl+X`/`Ctrl+V`).
 - **Input and clipboard**: `InputState.sync_from_win` maps `hlwin` `WinInput` state (mouse buttons, deltas, scroll wheels, modifiers, UTF-8 text, editing keys, and Ctrl shortcuts) into `Ui`. `Ui` supports `Tab` / `Shift+Tab` keyboard focus cycling and clipboard integration via `set_clipboard_hooks`, `set_clipboard`, and `get_clipboard` with an in-memory fallback for headless rendering.
 
 ### Demo and Headless Testing
@@ -249,7 +251,7 @@ Pure-H RGBA8 image container, transforms, CPU and optional Vulkan compute filter
 - **Resampling**: `resize_nearest`, `resize_bilinear`, `resize_bicubic` (Catmull-Rom), plus `resize_nearest_parallel`, `resize_bilinear_parallel`, and `resize_bicubic_parallel`.
 - **Color and alpha**: `grayscale`, `grayscale_parallel`, `invert`, `invert_parallel`, `adjust_brightness`, `blend_over`, `premultiply_alpha`, `unpremultiply_alpha`.
 - **Filtering**: `box_blur`, `box_blur_parallel`, `convolve_3x3`, `gaussian_blur_3x3`, `sharpen_3x3`.
-- **GPU compute filters (`ImageGpu`)**: `open_image_gpu()` returns `ImageGpu?` (or `nil` when no Vulkan 1.1+ compute driver is present) with `grayscale`, `invert`, and separable 2-pass `box_blur`.
+- **GPU compute filters** (`ImageGpu`): `open_image_gpu()` returns `ImageGpu?` (or `nil` when no Vulkan 1.1+ compute driver is present) with `grayscale`, `invert`, and separable 2-pass `box_blur`.
 
 ### Codec Support and Limits
 
@@ -269,13 +271,13 @@ Pure-H glTF 2.0 and GLB v2 binary asset loader, animation/skinning evaluator, an
 
 ### Key APIs (`import "hl_gltf" as gltf`)
 
-- **GLB container (`hl_gltf/glb`)**: `parse_glb`, `glb_pack`, `GlbContainer`.
+- **GLB container** (`hl_gltf/glb`): `parse_glb`, `glb_pack`, `GlbContainer`.
 - **Loaders**: `parse_gltf`, `load_gltf_json`, `load_gltf_file`, `load_glb`, `load_glb_file` returning `GltfDocument` (`asset`, `buffers`, `bufferViews`, `accessors` including `accessor.sparse` and omitted `bufferView` zero-filled bases, `meshes` including `weights` and `primitive.targets` morph targets, `materials`, `textures`, `samplers`, `images`, `nodes`, `scenes`, `cameras`, `skins`, `animations`).
 - **Safe URI resolution**: Supports GLB BIN chunks, embedded `data:*;base64,...` URIs, and external file URIs with `%XX` decoding (`percent_decode_uri`) and traversal/symlink rejection (`resolve_safe_uri`).
 - **Typed accessor readers with sparse overlays**: `read_positions`, `read_normals`, `read_tangents`, `read_uvs`, `read_vec4s`, `read_scalars_f32`, `read_indices` (`U8`, `U16`, `U32`), `read_joints` (`U8`, `U16`), `read_weights` (`F32`, normalized `U8`/`U16`), and `read_inverse_bind_matrices` (`MAT4` `F32`, column-major) with `byteStride` interleaved buffer support, normalized integer conversion, sparse patching, and overflow-safe bounds checks.
 - **Cameras, images, and geometry helpers**: `camera_projection_matrix` (OpenGL clip space), `camera_projection_matrix_vk` (Vulkan Y-down `[0, 1]` Z clip space), `compute_primitive_aabb`, `compute_scene_aabb`, `generate_flat_normals`, `generate_smooth_normals`, `decode_image` (PNG, JPEG, BMP, QOI into `hl_image` `Image`), and `compute_world_transforms`.
-- **Animation sampling and skinning (`hl_gltf/skin_anim`, re-exported)**: `NodePose`, `sample_animation` (`STEP`, `LINEAR` with shortest-path quaternion slerp, and `CUBICSPLINE` Hermite splines across `translation`, `rotation`, `scale`, and `weights`), `compute_pose_world_transforms`, and `compute_joint_matrices`.
-- **glTF 2.0 / GLB export (`hl_gltf/export`, re-exported)**: `GltfBuilder` builds 4-byte-aligned buffers, `bufferViews`, `accessors` (with `POSITION` `min`/`max`), PBR materials, meshes, cameras, nodes, and scenes, exporting via `build_gltf_json_embedded()` or `build_glb()`.
+- **Animation sampling and skinning** (`hl_gltf/skin_anim`, re-exported): `NodePose`, `sample_animation` (`STEP`, `LINEAR` with shortest-path quaternion slerp, and `CUBICSPLINE` Hermite splines across `translation`, `rotation`, `scale`, and `weights`), `compute_pose_world_transforms`, and `compute_joint_matrices`.
+- **glTF 2.0 / GLB export** (`hl_gltf/export`, re-exported): `GltfBuilder` builds 4-byte-aligned buffers, `bufferViews`, `accessors` (with `POSITION` `min`/`max`), PBR materials, meshes, cameras, nodes, and scenes, exporting via `build_gltf_json_embedded()` or `build_glb()`.
 
 ### Example
 
@@ -318,8 +320,8 @@ Terminal UI library with a 2D character cell buffer, wide-character/emoji width 
 
 - **Cells, wide characters, colors, and diff rendering**: `Color`, `ColorKind` (`default`, ANSI 16, 256-color indexed, 24-bit RGB), `Style` (`bold`, `dim`, `italic`, `underline`, `reverse`), `Cell`, `@[nogc]` `char_display_width` and `str_display_width` (East Asian Wide and Emoji glyphs), `Buffer` (UTF-8 writing with wide-character continuation cells and automatic orphan cleanup on partial overwrites, clipping, rectangle fills, resizing), `render_diff` (skips continuation cells and emits cursor moves and SGR updates only for changed cells), and `render_full`.
 - **Layout**: `Rect` (`inner`, `intersect`, `centered`), `Constraint` (`constraint_fixed`, `constraint_percent`, `constraint_fill`, `constraint_min`, `constraint_max`, `constraint_ratio`), `split_h`, `split_v`, and `split_grid`.
-- **Widgets**: `BorderStyle` (`single`, `double`, `rounded`, `ascii`, `none`), `draw_box`, `draw_paragraph`, `draw_list`, `draw_table`, `draw_progress_bar`, `spinner_frame`, `spinner_frame_ascii`, `TextInputState`, `draw_text_input`, `draw_tabs`, `draw_scrollbar`, `draw_modal`, `TreeItem`, `draw_tree`, and `ViewportState` (scrollable log viewport with wrapping and search highlighting).
-- **Charts and plotting (`hl_tui/charts`, re-exported)**: `draw_sparkline`, `BarItem`, `draw_bar_chart`, `draw_gauge` (eighth-block horizontal gauge), and sub-pixel `BrailleCanvas` (`U+2800..U+28FF` lines, rectangles, and circles).
+- **Widgets**: `BorderStyle` (`single`, `double`, `rounded`, `ascii`, `none`), `draw_box`, `draw_paragraph`, `draw_list`, `draw_table`, `draw_progress_bar`, `spinner_frame`, `spinner_frame_ascii`, `TextInputState`, `draw_text_input`, `draw_tabs`, `draw_scrollbar`, `draw_modal`, `TreeItem`, `draw_tree`, `ViewportState` (scrollable log viewport with wrapping and search highlighting), `draw_stat_card`, `draw_key_hints`, `draw_markdown`, and `TuiGraphNode` / `TuiGraphEdge` / `draw_dep_graph`.
+- **Charts and plotting** (`hl_tui/charts`, re-exported): `draw_sparkline`, `BarItem`, `draw_bar_chart`, `StackedSegment`, `draw_stacked_bar`, `HBarItem`, `draw_hbar_chart`, `draw_gauge` (eighth-block horizontal gauge), and sub-pixel `BrailleCanvas` (`U+2800..U+28FF` lines, rectangles, and circles). See `hl_tui/examples/dashboard_demo.hln` for a 4-tab dashboard showcase.
 - **Input and terminal control**: `KeyCode`, `KeyEvent`, `MouseButton`, `MouseKind`, `MouseEvent`, `TermEvent`, `parse_key_sequence`, `parse_all_keys`, `parse_term_event`, `parse_all_events` (ASCII/UTF-8 keyboard input, SGR 1006 and legacy X10 mouse clicks/drags/wheel/modifiers, bracketed paste `\x1b[200~`..`\x1b[201~`, and focus gain/loss `\x1b[I`/`\x1b[O`), `TermSize`, `Terminal` (POSIX `tcgetattr`/`tcsetattr`, `ioctl TIOCGWINSZ`, alternate screen, cursor visibility, mouse/paste/focus sequences `seq_enable_*`/`seq_disable_*`, `read_event`, with safe non-TTY fallbacks), and `VirtualTerminal` (double-buffered headless terminal for deterministic testing).
 
 ### Example
@@ -340,3 +342,39 @@ end
 ### Limits
 
 - Raw-mode `Terminal` control uses platform-aware POSIX `termios` and `TIOCGWINSZ` `ioctl` definitions across Linux, FreeBSD, and macOS (falling back safely when stdout/stdin is not a TTY).
+
+---
+
+## `hl_prism`
+
+Multi-language repository architecture analyzer, license/binary guardrail scanner, and multi-format visualizer built on `hlgui`, `hlgraphics`, `hlwin`, `hl_tui`, and `hl_image`, with optional HV dual-plane worker isolation.
+
+### Modules
+
+| Import Path | Contents |
+| :--- | :--- |
+| `hl_prism` | Package root re-exporting `build_languages`, `detect_lang_id`, `classify_license_text`, `analyze_source`, `scan_repository`, `scan_repository_ex`, `to_svg`, `to_html`, `to_json`, `to_terminal_summary`, `to_tui_snapshot`, `run_tui`, `render_gui_png`, `render_gui_png_theme`, `run_gui`, and `run_gui_theme` |
+| `hl_prism/langs` | 82-language definitions (`LangDef`) with canonical brand colors covering systems, web, application, scripting, GPU/shader, schema, and build languages (including H, HV, Blood, Fire, Alien, and Metal) |
+| `hl_prism/guard` | Binary extension/magic-byte sniffing and `LICENSE` / SPDX header license policy classification (`open`, `strict`, `warn`, `allow-all`) |
+| `hl_prism/analyze`, `hl_prism/graph` | Multi-language source metrics, import/dependency edge extraction, parallel repository scanner (`RepoReport`, `FileNode`, `LangStat`, `GraphEdge`, `LangFlow`, `BuildNode`, `RejectedItem`) |
+| `hl_prism/render_gui`, `hl_prism/render_tui` | Native `hlgui` desktop dashboard (all 11 built-in themes + custom `.toml`/`.json` theme files, PNG screenshot export) and 24-bit `hl_tui` interactive/snapshot terminal dashboard |
+| `hl_prism/render_html`, `hl_prism/render_svg`, `hl_prism/render_json` | Self-contained interactive HTML, standalone vector SVG, JSON, and ANSI terminal summary exporters |
+| `hl_prism/hv_host`, `src/prism_worker.hlv` | Pure-H cross-platform 16-byte `HVHM` binary IPC client (`hv_host.hln`) and optional HV sandboxed worker (`prism_worker.hlv`) |
+
+### Building and Running
+
+```sh
+make -C hl_prism build
+make -C hl_prism test
+make -C hl_prism worker    # optional: builds prism_worker.hlv when hvc is installed
+
+./hl_prism/build/prism /path/to/repo --gui
+./hl_prism/build/prism /path/to/repo --gui-screenshot out.png --theme dark
+./hl_prism/build/prism /path/to/repo --tui
+./hl_prism/build/prism /path/to/repo --out-dir out --json out/prism.json
+```
+
+### Limits
+
+- Depends on sibling packages `hlgui`, `hlgraphics`, `hlwin`, `hl_tui`, and `hl_image`.
+- `make -C hl_prism worker` requires the HV compiler (`hvc`) to be installed on `PATH`.

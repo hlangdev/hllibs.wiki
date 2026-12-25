@@ -7,7 +7,7 @@ This guide covers the math, physics, ECS, audio, and controller input packages i
 | [`hl_linalg`](https://github.com/hlangdev/hllibs/tree/main/hl_linalg) | 2D/3D/4D vectors, `Mat3`/`Mat4`, quaternions, rays, planes, frustums, AABBs, and `F64` variants | `@[nogc]` `@[repr(C)]` value structs |
 | [`hl_physics`](https://github.com/hlangdev/hllibs/tree/main/hl_physics) | 2D/3D collision shapes, sweeps, flat BVH, sequential-impulse rigid-body worlds, and optional GPU batched ray-sphere queries | `@[nogc]` shapes/queries; manual-free `Bvh`; GC worlds; optional `hlgpu` batch |
 | [`hl_ecs`](https://github.com/hlangdev/hllibs/tree/main/hl_ecs) | Generational entities, sparse-set component stores, change ticks, queries, hierarchy, and scheduler | GC-managed stores; zero-GC `*_into` query slices |
-| [`hl_audio`](https://github.com/hlangdev/hllibs/tree/main/hl_audio) | Sample DSP, WAV/QOA/FLAC codecs, biquad/delay/reverb, 3D spatial audio, ring buffer, mixer, OS sinks | `@[nogc]` DSP/spatial math; GC clips/mixer |
+| [`hl_audio`](https://github.com/hlangdev/hllibs/tree/main/hl_audio) | Sample DSP, WAV/QOA/FLAC/HLAV codecs, biquad/delay/reverb, 3D spatial audio, ring buffer, mixer, OS sinks | `@[nogc]` DSP/spatial math; GC clips/mixer |
 | [`hl_gamepad`](https://github.com/hlangdev/hllibs/tree/main/hl_gamepad) | Normalized gamepad state with IMU/battery, SDL2/3 `gamecontrollerdb.txt` mappings, USB HID decoders, Linux/FreeBSD `evdev`, Windows XInput & macOS IOKit probes, `InputMap`, `GamepadManager` | `@[nogc]` deadzones & USB HID decoders; GC manager/actions |
 
 Each package can be pinned individually (`hlpkg pin hl_linalg`, then `import "hl_linalg" as la`) or imported through a monorepo pin (`hlpkg pin hllibs`, then `import "hllibs/hl_linalg" as la`).
@@ -24,7 +24,7 @@ Each package can be pinned individually (`hlpkg pin hl_linalg`, then `import "hl
 - **Matrices:** `Mat3` (`mat3_identity`, `mat3_from_cols`, `mat3_from_mat4`, `mat3_normal_matrix`) and `Mat4` (`mat4_identity`, `mat4_translate`, `mat4_scale`, `mat4_rotate_x`/`y`/`z`, `mat4_perspective`, `mat4_perspective_vk`, `mat4_ortho`, `mat4_look_at`, `mat4_compose`, `mat4_decompose` returning `Mat4Decomp?`, `transpose`, `determinant`, `inverse`, `transform_point`, `transform_dir`).
 - **Quaternions:** `Quat` (`quat_identity`, `quat_from_axis_angle`, `quat_from_mat3`, `quat_from_euler_xyz`, `quat_look_rotation`, `quat_slerp`, `conjugate`, `rotate_vec3`, `to_mat4`).
 - **Geometry & Culling:** `Aabb`, `Ray`, `Plane` (`plane_from_point_normal`), `Sphere`, and `Frustum` (`frustum_from_view_proj`, `frustum_from_view_proj_vk`), plus `ray_plane_intersect`, `ray_sphere_intersect`, `ray_aabb_intersect`, and `ray_triangle_intersect`.
-- **Double Precision (`hl_linalg/f64`):** `Vec2d`, `Vec3d`, `Vec4d`, `Mat4d`, `Quatd`, and `Aabbd`.
+- **Double Precision** (`hl_linalg/f64`): `Vec2d` (`perp_dot`), `Vec3d` (`reflect`, `project`, `reject`), `Vec4d`, `Mat4d` (`transform_dir`, `mat4d_rotate_x`/`z`, `mat4d_perspective_vk`, `mat4d_ortho`), `Quatd` (`rotate_vec3`, `slerp`), and `Aabbd`.
 
 ### Example
 
@@ -50,14 +50,14 @@ end
 
 ### Key Types and Operations
 
-- **Shapes & Queries (`@[nogc]`, `@[repr(C)]`):** `Circle2D`, `Rect2D`, `Obb2D`, `Sphere`, `Capsule3D`, `Plane`, `Ray`, `Triangle`, `Obb3D`, `RayHit`, `ContactManifold`, and `SensorOverlap`. Contact normals point from shape A toward shape B.
+- **Shapes & Queries** (`@[nogc]`, `@[repr(C)]`): `Circle2D`, `Rect2D`, `Obb2D`, `Sphere`, `Capsule3D`, `Plane`, `Ray`, `Triangle`, `Obb3D`, `RayHit`, `ContactManifold`, and `SensorOverlap`. Contact normals point from shape A toward shape B.
   - 2D overlaps: `circle_circle`, `circle_rect`, `rect_rect`, `circle_obb2d`, `obb2d_obb2d`.
   - 3D overlaps: `aabb_aabb`, `sphere_sphere`, `sphere_aabb`, `sphere_obb`, `capsule_sphere`, `capsule_obb`, `obb_obb` (15-axis SAT with face polygon clipping and edge-edge closest points).
   - Rays & sweeps: `ray_aabb`, `ray_obb`, `ray_sphere`, `ray_capsule`, `ray_plane`, `ray_triangle` (Moller-Trumbore), `sweep_sphere_*`, and `sweep_capsule_*`.
-- **Flat BVH (`Bvh`):** `bvh_new`, `build`, `query_aabb`, `query_aabb_into`, `raycast`, `raycast_with`, `raycast_all_into`, and idempotent `destroy`.
+- **Flat BVH** (`Bvh`): `bvh_new`, `build`, `query_aabb`, `query_aabb_into`, `raycast`, `raycast_with`, `raycast_all_into`, and idempotent `destroy`.
 - **Rigid-Body Worlds:** `PhysicsWorld2D` (`RigidBody2D`) and `PhysicsWorld3D` (`RigidBody3D`) with static and dynamic bodies, collision layers/bitmasks, sensor/trigger overlap lists (`sensor_overlaps()`), automatic sleeping and waking (`wake()`, `set_sleeping()`), restitution with velocity threshold, Coulomb friction, and Baumgarte positional stabilization.
 - **3D Constraints & World Sweeps:** `DistanceJoint3D` (fixed or min/max range with compliance), `SpringJoint3D` (Hooke spring and damping), `HingeJoint3D` (anchor point and hinge axis alignment), and `PhysicsWorld3D.sweep_sphere` / `sweep_capsule`.
-- **Optional GPU Batched Raycasts (`hl_physics/gpu_batch`):** `PhysicsGpu` (`open_physics_gpu`, `raycast_spheres_batch`, `destroy`), `BatchRayHit`, and `kernel_ray_sphere_batch_f32_builder` built on `hlgpu` SPIR-V 1.3 for closest-hit ray-vs-sphere batches on Vulkan 1.1+ GPUs.
+- **Optional GPU Batched Raycasts** (`hl_physics/gpu_batch`): `PhysicsGpu` (`open_physics_gpu`, `raycast_spheres_batch`, `destroy`), `BatchRayHit`, and `kernel_ray_sphere_batch_f32_builder` built on `hlgpu` SPIR-V 1.3 for closest-hit ray-vs-sphere batches on Vulkan 1.1+ GPUs.
 
 ### Example
 
@@ -153,7 +153,7 @@ end
 
 ## `hl_audio`
 
-`hl_audio` provides sample DSP primitives, RIFF/WAVE, QOA, and FLAC codecs, biquad/delay/reverb effects, 3D spatial audio, a thread-safe ring buffer, a multi-voice software mixer, and dynamic OS audio sinks loaded via `std/ffi`.
+`hl_audio` provides sample DSP primitives, RIFF/WAVE, QOA, FLAC, and native HLAV codecs, biquad/delay/reverb effects, 3D spatial audio, a thread-safe ring buffer, a multi-voice software mixer, and dynamic OS audio sinks loaded via `std/ffi`.
 
 ### Key Features
 
@@ -162,6 +162,7 @@ end
   - **WAV:** `wav_encode_pcm16`, `wav_encode_f32`, and `wav_decode` for uncompressed PCM (8/16/24/32-bit), IEEE float (32/64-bit), and `WAVE_FORMAT_EXTENSIBLE` PCM/float up to 32 channels and 768 kHz.
   - **QOA:** `qoa_encode`, `qoa_encode_s16`, `qoa_decode`, `qoa_decode_s16`, and `clip_from_qoa` (1..8 channels, 4-tap LMS prediction).
   - **FLAC:** `flac_decode`, `flac_decode_i32`, `clip_from_flac`, and `flac_encode_verbatim` (handles `CONSTANT`, `VERBATIM`, `FIXED`, and `LPC` subframes with Rice/Rice2 residuals and CRC-8/CRC-16 checks).
+  - **HLAV** (`hl_audio/hlav`, re-exported): Native pure-H HLAV (`.hlav`) v1 container and codec implementing Modes `0` (`HLAV-LMS`), `1` (`HLAV-MDCT`), and `2` (`HLAV-LOSSLESS`), IEEE 802.3 CRC32 verification (`hlav_crc32`, `hlav_verify`), header and `"HSKT"` seek-table parsing (`hlav_parse_header`, `hlav_parse_seek_table`), `HlavStream` chunked streaming decoder with O(log N) seek and gapless looping, `encode_hlav` / `decode_hlav` / `clip_from_hlav`, and magic-byte format auto-detection (`decode_audio_bytes`, `load_audio_file`) covering HLAV alongside WAV, FLAC, and QOA.
 - **Effects & Spatial Audio:** `@[nogc]` `BiquadFilter` (`biquad_lowpass`, `biquad_highpass`, `biquad_bandpass`, `biquad_notch`, `biquad_peaking_eq`), `DelayLine`, `SimpleReverb` (Schroeder comb/allpass reverb), and `@[nogc]` 3D spatialization (`SpatialListener`, `SpatialSource`, `DistanceModel`, `compute_spatial_gain_pan`).
 - **Ring Buffer & Mixer:** Thread-safe `AudioRing` (`write_frames`, `read_frames`, `read_frames_padded`, `peek_frames`, `skip_frames`, `clear`) and `AudioMixer` / `AudioVoice` (`add_clip`, `play`, `pause`, `stop`, `mix_interleaved_f32`, `mix_interleaved_s16`) with per-voice resampling.
 - **Output Sinks:**
@@ -207,13 +208,13 @@ end
 
 ### Key Features
 
-- **Controller State (`hl_gamepad/state`, `hl_gamepad/buttons`):** `GamepadButtons` enum and bitmask constants (`btn_a`, `btn_b`, `btn_x`, `btn_y`, `btn_lb`, `btn_rb`, `btn_back`, `btn_start`, `btn_guide`, `btn_ls`, `btn_rs`, `btn_dpad_up`/`down`/`left`/`right`), `GamepadState` (`lx`, `ly`, `rx`, `ry`, `lt`, `rt`, `buttons`, `prev_buttons`, `connected`, `vendor`, `product`, `name`, 6-axis IMU `gyro_x`/`y`/`z` in rad/s and `accel_x`/`y`/`z` in g, `has_imu`, `battery_pct`, `charging`), `is_down()`, `just_pressed()`, `just_released()`, and `@[nogc]` `DeadzoneConfig` (radial, axial, outer threshold, and trigger deadzones).
-- **SDL2/3 `gamecontrollerdb.txt` Mapping (`hl_gamepad/mapping`):** `sdl_guid_from_ids()`, `parse_mapping_line()` supporting buttons (`bN`), axes (`aN`, `aN~`, `+aN`, `aN-`), hats (`hN.M`), and `platform:` tags, `MappingDb` / `mapping_db_with_builtins()` pre-loaded with 27 built-in mappings across Linux, Windows, and macOS (Xbox 360, Xbox One/Series, DualShock 4 v1/v2, DualSense, Nintendo Switch Pro, Steam Deck, and 8BitDo Pro 2), plus `@[nogc]` `apply_raw_state()`.
-- **USB HID Decoders & macOS IOKit Probe (`hl_gamepad/hid_macos`):** Portable `@[nogc]` decoders for generic 8-byte USB HID gamepads (`decode_hid_generic_report`), 64-byte Sony DualSense USB report `0x01` (`decode_dualsense_usb_report`), and 64-byte Sony DualShock 4 USB report `0x01` (`decode_dualshock4_usb_report`) including gyro, accelerometer, and battery/charging telemetry, plus dynamic `dlopen`-based `probe_macos_iokit()` under `@[cfg(macos)]`.
-- **Action, Chord & Repeat Mapping (`hl_gamepad/actions`):** `InputMap`, `ActionBinding`, and `ActionState` for binding named actions to single buttons (`bind_button`), multi-button chords (`bind_chord`), trigger thresholds (`bind_trigger`), or directional stick axes, with `update(state, dt_ms)` tracking `active`, `just_pressed`, `just_released`, `repeated` (configurable delay/interval), `held_ms`, and analog `value`.
-- **Linux and FreeBSD `evdev` (`hl_gamepad/evdev_linux`):** Opens `/dev/input/event0..event31` (`O_RDONLY | O_NONBLOCK`) using platform-aware `errno`, `O_NONBLOCK`, `EAGAIN`, and `_IOC` constants, decodes 24-byte `struct input_event` records, queries device info via `EVIOCGNAME`/`EVIOCGID`/`EVIOCGABS`, normalizes axes with `AbsInfo`, maps buttons and `ABS_HAT0X`/`ABS_HAT0Y`, and builds 48-byte `ff_effect` rumble packets (`EVIOCSFF` / `FF_RUMBLE`).
-- **Windows XInput (`hl_gamepad/xinput_win`):** Dynamically probes `xinput1_4.dll` (falling back to `xinput9_1_1.dll`, `xinput9_1_0.dll`, `xinput1_3.dll`) via `std/ffi` (`XInputGetState`, `XInputSetState`), and decodes/encodes 16-byte `XINPUT_STATE` and 4-byte `XINPUT_VIBRATION` buffers on all platforms.
-- **`GamepadManager`:** Manages 1..16 slots (default 4) with `connect_virtual`, `feed_evdev_bytes`, `feed_xinput_bytes`, `feed_hid_report`, `mapping_db`, `poll`, `set_rumble`, `set_deadzone`, `set_abs_info`, and opt-in `scan_devices`.
+- **Controller State** (`hl_gamepad/state`, `hl_gamepad/buttons`): `GamepadButtons` enum and bitmask constants (`btn_a`, `btn_b`, `btn_x`, `btn_y`, `btn_lb`, `btn_rb`, `btn_back`, `btn_start`, `btn_guide`, `btn_ls`, `btn_rs`, `btn_dpad_up`/`down`/`left`/`right`), `GamepadState` (`lx`, `ly`, `rx`, `ry`, `lt`, `rt`, `buttons`, `prev_buttons`, `connected`, `vendor`, `product`, `name`, 6-axis IMU `gyro_x`/`y`/`z` in rad/s and `accel_x`/`y`/`z` in g, `has_imu`, `battery_pct`, `charging`), `is_down()`, `just_pressed()`, `just_released()`, and `@[nogc]` `DeadzoneConfig` (radial, axial, outer threshold, and trigger deadzones).
+- **SDL2/3 `gamecontrollerdb.txt` Mapping** (`hl_gamepad/mapping`): `sdl_guid_from_ids()`, `parse_mapping_line()` supporting buttons (`bN`), axes (`aN`, `aN~`, `+aN`, `aN-`), hats (`hN.M`), and `platform:` tags, `MappingDb` / `mapping_db_with_builtins()` pre-loaded with 27 built-in mappings across Linux, Windows, and macOS (Xbox 360, Xbox One/Series, DualShock 4 v1/v2, DualSense, Nintendo Switch Pro, Steam Deck, and 8BitDo Pro 2), plus `@[nogc]` `apply_raw_state()`.
+- **USB HID Decoders & macOS IOKit Probe** (`hl_gamepad/hid_macos`): Portable `@[nogc]` decoders for generic 8-byte USB HID gamepads (`decode_hid_generic_report`), 64-byte Sony DualSense USB report `0x01` (`decode_dualsense_usb_report`), and 64-byte Sony DualShock 4 USB report `0x01` (`decode_dualshock4_usb_report`) including gyro, accelerometer, and battery/charging telemetry, plus dynamic `dlopen`-based `probe_macos_iokit()` under `@[cfg(macos)]`.
+- **Action, Chord & Repeat Mapping** (`hl_gamepad/actions`): `InputMap`, `ActionBinding`, and `ActionState` for binding named actions to single buttons (`bind_button`), multi-button chords (`bind_chord`), trigger thresholds (`bind_trigger`), or directional stick axes, with `update(state, dt_ms)` tracking `active`, `just_pressed`, `just_released`, `repeated` (configurable delay/interval), `held_ms`, and analog `value`.
+- **Linux and FreeBSD `evdev`** (`hl_gamepad/evdev_linux`): Opens `/dev/input/event0..event31` (`O_RDONLY | O_NONBLOCK`) using platform-aware `errno`, `O_NONBLOCK`, `EAGAIN`, and `_IOC` constants, decodes 24-byte `struct input_event` records, queries device info via `EVIOCGNAME`/`EVIOCGID`/`EVIOCGABS`, normalizes axes with `AbsInfo`, maps buttons and `ABS_HAT0X`/`ABS_HAT0Y`, and builds 48-byte `ff_effect` rumble packets (`EVIOCSFF` / `FF_RUMBLE`).
+- **Windows XInput** (`hl_gamepad/xinput_win`): Dynamically probes `xinput1_4.dll` (falling back to `xinput9_1_1.dll`, `xinput9_1_0.dll`, `xinput1_3.dll`) via `std/ffi` (`XInputGetState`, `XInputSetState`), and decodes/encodes 16-byte `XINPUT_STATE` and 4-byte `XINPUT_VIBRATION` buffers on all platforms.
+- `GamepadManager`: Manages 1..16 slots (default 4) with `connect_virtual`, `feed_evdev_bytes`, `feed_xinput_bytes`, `feed_hid_report`, `mapping_db`, `poll`, `set_rumble`, `set_deadzone`, `set_abs_info`, and opt-in `scan_devices`.
 
 ### Example
 

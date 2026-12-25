@@ -24,7 +24,7 @@ Each package can be pinned individually (`hlpkg pin hl_web`, then `import "hl_we
 - **Linux:** `epoll` reactor, `eventfd` cross-thread wakeups, and `clock_gettime(CLOCK_MONOTONIC)` timers.
 - **FreeBSD & macOS:** `kqueue` reactor (`src/backend_bsd.hln`), self-pipe cross-thread wakeups, and monotonic timers.
 - **Windows:** I/O Completion Port (`CreateIoCompletionPort` / `PostQueuedCompletionStatus` / `GetQueuedCompletionStatus`) wakeups, `WSAPoll` socket readiness, and `QueryPerformanceCounter` timers.
-- **H API (`EventLoop`):** `open_loop()`, `run_default()`, `run_once()`, `run_nowait()`, `stop()`, `now_ms()`, `update_time()`, `is_alive()`, `close()`.
+- **H API** (`EventLoop`): `open_loop()`, `run_default()`, `run_once()`, `run_nowait()`, `stop()`, `now_ms()`, `update_time()`, `is_alive()`, `close()`.
   - Handles: `Timer` (`start`, `stop`, `again`, `ref`, `unref`), `AsyncHandle` (`loop.async_wake(...)`), `PollHandle` (`loop.poll(fd)`), and `HookHandle` (`loop.idle()`, `loop.prepare()`, `loop.check()`).
   - Non-blocking IPv4 sockets: `tcp_listen`, `tcp_connect`, `udp_bind` (`TcpListener`, `TcpStream`, `UdpSocket`).
 
@@ -100,9 +100,9 @@ int main(void) {
 
 ### Key APIs
 
-- **Framing (`@[nogc]`):** `WsOpcode` (`cont`, `text`, `bin`, `close`, `ping`, `pong`), `WsFrameHeader`, `pack_frame_header`, `pack_frame_header_rsv`, `unpack_frame_header`, `unpack_frame_header_ext`, `apply_mask`, `header_size_for`, `is_valid_utf8`, `is_valid_close_code`, plus `encode_frame` / `decode_frame`.
-- **Handshake & Deflate:** `parse_ws_url`, `compute_accept_key`, `generate_ws_key`, `format_upgrade_request`, `parse_upgrade_request`, `format_upgrade_response`, `parse_upgrade_response`, `negotiate_protocol`, `offer_has_permessage_deflate`, `negotiate_deflate_extension`, `deflate_compress_message`, `deflate_decompress_message`.
-- **Connections (`WsConn`):**
+- **Framing** (`@[nogc]`): `WsOpcode` (`cont`, `text`, `bin`, `close`, `ping`, `pong`), `WsFrameHeader`, `pack_frame_header`, `pack_frame_header_rsv`, `unpack_frame_header`, `unpack_frame_header_ext`, `apply_mask`, `header_size_for`, `is_valid_utf8`, `is_valid_close_code`, plus `encode_frame` / `decode_frame`.
+- **Handshake & Deflate:** `parse_ws_url`, `compute_accept_key`, `generate_ws_key`, `strip_crlf_or_nul`, `format_upgrade_request`, `parse_upgrade_request`, `format_upgrade_response`, `format_upgrade_response_checked`, `parse_upgrade_response`, `negotiate_protocol`, `offer_has_permessage_deflate`, `negotiate_deflate_extension`, `deflate_compress_message`, `deflate_decompress_message`.
+- **Connections** (`WsConn`):
   - Client: `connect_url`, `connect_with`, `connect_deflate`, `handshake`, `handshake_with`, `handshake_tls`.
   - Server: `accept_conn`, `accept_conn_deflate`, `accept_conn_with_request`, `accept_conn_with_protocols`.
   - Messaging & Heartbeat: `send_text`, `send_binary`, `send_fragment_start`/`cont`/`end`, `recv_frame`, `recv_stream_frame`, `recv_message`, `recv_message_limited`, `set_max_message_size`, `send_ping`, `send_ping_with_id`, `ping_roundtrip`, `set_heartbeat` (`HeartbeatConfig`, `default_heartbeat_config`), `check_alive`, `needs_ping`, `close_handshake`, `close`.
@@ -136,12 +136,12 @@ end
 
 ### Key APIs
 
-- **Router & App (`App`, `RouteGroup`):** `get`, `post`, `put`, `patch`, `delete`, `head`, `options`, `route`, `group`, `use`, `on_not_found`, `on_method_not_allowed`, `on_error`, `handle_error`, `mount_static`, `mount_static_with_config`, `handle_request` (in-memory dispatch for tests), `serve_conn`, `serve_conn_with_config`, `serve_once`, `serve_listener`, `serve_listener_threaded`, `serve`, `serve_threaded`. Supports `:param` segments, `*wildcard` suffixes, and automatic 404 Not Found vs. 405 Method Not Allowed (with `Allow` header).
+- **Router & App** (`App`, `RouteGroup`): `get`, `post`, `put`, `patch`, `delete`, `head`, `options`, `route`, `group`, `use`, `on_not_found`, `on_method_not_allowed`, `on_error`, `handle_error`, `mount_static`, `mount_static_with_config`, `handle_request` (in-memory dispatch for tests), `serve_conn`, `serve_conn_with_config`, `serve_once`, `serve_listener`, `serve_listener_threaded`, `serve`, `serve_threaded`. Supports `:param` segments, `*wildcard` suffixes, and automatic 404 Not Found vs. 405 Method Not Allowed (with `Allow` header).
 - **Requests, Responses & Context:** `Context` (`method`, `path`, `body`, `header`, `param`, `query`, `cookie`, `cookies`, `json_body`, `set_local`, `get_local`, `set_error`, `error`), `WebRequest` (`header`, `set_header`, `param`, `query`, `cookie`, `cookies`, `form_params`, `multipart_parts`), `WebResponse` (`set_header`, `add_header`, `header`, `headers_all`, `set_cookie`, `set_cookie_obj`), and constructors `response`, `text`, `html`, `json`, `bytes`, `redirect`, `status_only`.
 - **Cookies, Content Negotiation & Parsers:** `SameSite`, `CookiePair`, `Cookie`, `default_cookie`, `format_set_cookie`, `parse_cookies`, `accepts`, `percent_decode`, `parse_query`, `parse_form_urlencoded`, `extract_multipart_boundary`, and `parse_multipart` (`MultipartPart`).
-- **Middleware (`hl_web/middleware`, re-exported):** `Handler`, `Next`, `Middleware`, `ErrorHandler`, `cors_middleware` (`CorsConfig`, `default_cors_config`), `logger_middleware`, `security_headers_middleware`, `gzip_middleware` (`GzipConfig`, `default_gzip_config`), `basic_auth_middleware`, `bearer_auth_middleware`, `body_limit_middleware`, and thread-safe token-bucket `rate_limit_middleware` / `rate_limit_middleware_with_limiter` (`RateLimitConfig`, `default_rate_limit_config`, `RateLimiter`).
+- **Middleware** (`hl_web/middleware`, re-exported): `Handler`, `Next`, `Middleware`, `ErrorHandler`, `cors_middleware` (`CorsConfig`, `default_cors_config`), `logger_middleware`, `security_headers_middleware`, `gzip_middleware` (`GzipConfig`, `default_gzip_config`), `basic_auth_middleware`, `bearer_auth_middleware`, `body_limit_middleware`, and thread-safe token-bucket `rate_limit_middleware` / `rate_limit_middleware_with_limiter` (`RateLimitConfig`, `default_rate_limit_config`, `RateLimiter`).
 - **Static Files & SSE:** `StaticConfig`, `default_static_config`, `static_dir`, `static_dir_with_config` (directory `index_file`, `Cache-Control`, weak `ETag` / `304 Not Modified`, HTTP `Range` / `206` / `416`, and path-traversal / symlink containment checks), `mime_type_for_path`, `sanitize_static_rel_path`, `SseEvent`, `format_sse_event`, `sse_response`.
-- **Concurrent HTTP/1.1 Server (`hl_web/server`, re-exported):** `ServerConfig` (`max_workers` default `8`, `read_timeout_ms`, `write_timeout_ms`, `keep_alive_max`, `max_header_bytes` default 64 KiB, `max_body_bytes` default 16 MiB), `default_server_config`, `ServerHandle` (`shutdown`, `is_running`, `active_connections`, `requests_served`), `read_request_with_config` (chunked transfer decoding with header/trailer smuggling rejection), `serve_listener_threaded`, and `serve_threaded`.
+- **Concurrent HTTP/1.1 Server** (`hl_web/server`, re-exported): `ServerConfig` (`max_workers` default `8`, `read_timeout_ms`, `write_timeout_ms`, `keep_alive_max`, `max_header_bytes` default 64 KiB, `max_body_bytes` default 16 MiB), `default_server_config`, `ServerHandle` (`shutdown`, `is_running`, `active_connections`, `requests_served`), `read_request_with_config` (chunked transfer decoding with header/trailer smuggling rejection), `serve_listener_threaded`, and `serve_threaded`.
 
 ### Example
 
@@ -173,17 +173,17 @@ end
 
 ### Key APIs
 
-- **RESP2/RESP3 Codec (`hl_redis/resp`, re-exported):** `RespValue` (`simple_str`, `simple_err`, `integer`, `bulk_str`, `null_val`, `array`, `boolean`, `double_val`, `big_num`, `verbatim_str`, `map_val`, `set_val`, `push_val`), `RespPair`, `RespDecodeResult` (`complete(RespValue, Usize)` / `incomplete`), `encode_command`, `encode_command_bytes`, `encode_value`, `decode_value`, and inspection/numeric helpers (`as_string`, `as_bytes`, `as_i64`, `as_f64`, `as_bool`, `format_double`, `parse_double`, `is_null`, `is_err`, `err_message`, `bytes_to_string`, `string_to_bytes`).
-- **URLs & Connections (`hl_redis/client`, re-exported):** `RedisUrl`, `parse_redis_url` (`redis://` and `rediss://` with percent-decoded credentials and bracketed IPv6 hosts), `connect`, `connect_timeout`, `connect_tls`, `connect_tls_timeout`, `connect_tls_insecure`, `connect_url`, `connect_url_insecure`, `from_tcp`, `from_tls`.
-- **Client (`RedisClient`):**
+- **RESP2/RESP3 Codec** (`hl_redis/resp`, re-exported): `RespValue` (`simple_str`, `simple_err`, `integer`, `bulk_str`, `null_val`, `array`, `boolean`, `double_val`, `big_num`, `verbatim_str`, `map_val`, `set_val`, `push_val`), `RespPair`, `RespDecodeResult` (`complete(RespValue, Usize)` / `incomplete`), `encode_command`, `encode_command_bytes`, `encode_value`, `decode_value`, and inspection/numeric helpers (`as_string`, `as_bytes`, `as_i64`, `as_f64`, `as_bool`, `format_double`, `parse_double`, `is_null`, `is_err`, `err_message`, `bytes_to_string`, `string_to_bytes`).
+- **URLs & Connections** (`hl_redis/client`, re-exported): `RedisUrl`, `parse_redis_url` (`redis://` and `rediss://` with percent-decoded credentials and bracketed IPv6 hosts), `connect`, `connect_timeout`, `connect_tls`, `connect_tls_timeout`, `connect_tls_insecure`, `connect_url`, `connect_url_insecure`, `from_tcp`, `from_tls`.
+- **Client** (`RedisClient`):
   - Session & generic: `is_open`, `has_buffered_unread`, `set_max_read_buf`, `set_timeout_ms`, `close`, `command`, `command_bytes`, `read_value`, `write_all`, `ping`, `auth`, `auth_user`, `hello`, `select_db`.
   - Strings & keys: `SetOpts`, `set_opts_default`, `RedisKv`, `get`, `get_bytes`, `set`, `set_ex`, `set_opts`, `set_opts_get`, `set_nx`, `mget`, `mset`, `del`, `unlink`, `exists`, `expire`, `pexpire`, `ttl`, `pttl`, `persist`, `rename_key`, `key_type`, `dbsize`, `incr`, `decr`, `incrby`, `decrby`.
   - Hashes & lists: `hset`, `hget`, `hdel`, `hgetall`, `hmget`, `hincrby`, `hlen`, `hexists`, `hkeys`, `lpush`, `rpush`, `lpop`, `rpop`, `llen`, `lrange`, `blpop`, `brpop`.
   - Sets, sorted sets & streams: `sadd`, `srem`, `smembers`, `sismember`, `scard`, `sinter`, `sunion`, `sdiff`; `ZScoreEntry`, `zadd`, `zadd_many`, `zrem`, `zscore`, `zcard`, `zrank`, `zrange`, `zrange_with_scores`, `zrangebyscore`, `zincrby`; `StreamEntry`, `StreamReadBatch`, `xadd`, `xlen`, `xrange`, `xread`, `xgroup_create`, `xack`.
   - Cursor scans & Lua scripting: `ScanPage`, `scan`, `hscan`, `sscan`, `zscan`, `eval_script`, `evalsha`, `script_load`.
   - Pub/Sub & transactions: `PubSubEventKind`, `PubSubEvent`, `parse_pubsub_event`, `publish`, `subscribe`, `unsubscribe`, `psubscribe`, `punsubscribe`, `read_message`, `read_pubsub_event`, `multi`, `exec_tx`, `discard`.
-- **Pipelining (`RedisPipeline`):** `queue`, `queue_bytes`, `get`, `set`, `set_ex`, `del`, `incr`, `decr`, `hset`, `hget`, `sadd`, `zadd`, `mget`, `lpush`, `rpush`, `len`, `clear`, `exec(client)`.
-- **Connection Pool (`hl_redis/pool`, re-exported):** `RedisPoolConfig`, `pool_config_default`, `pool_config_from_url`, `RedisPool` (`acquire`, `release`, `discard`, `idle_count`, `open_count`, `close_all`, `is_closed`), and scoped checkout `with_client[T](pool, work)`.
+- **Pipelining** (`RedisPipeline`): `queue`, `queue_bytes`, `get`, `set`, `set_ex`, `del`, `incr`, `decr`, `hset`, `hget`, `sadd`, `zadd`, `mget`, `lpush`, `rpush`, `len`, `clear`, `exec(client)`.
+- **Connection Pool** (`hl_redis/pool`, re-exported): `RedisPoolConfig`, `pool_config_default`, `pool_config_from_url`, `RedisPool` (`acquire`, `release`, `discard`, `idle_count`, `open_count`, `close_all`, `is_closed`), and scoped checkout `with_client[T](pool, work)`.
 
 ### Example
 
@@ -217,15 +217,15 @@ end
 ### Key APIs
 
 - **Opening, Transactions & Mapping:** `open(path)`, `open_flags(path, flags)`, `open_memory()`, `open_readonly(path)`, `with_transaction[T](db, work)`, `query_map[T](db, sql, params, mapper)`.
-- **`SqliteDb`:**
+- `SqliteDb`:
   - Execution & queries: `exec`, `exec_params`, `batch_insert`, `prepare`, `query_i64`, `query_str`, `query_one_row`, `query_rows`, `table_exists`, `explain_query_plan` (`QueryPlanRow`).
   - Transactions & savepoints: `begin`, `commit`, `rollback`, `transaction`, `savepoint`, `release_savepoint`, `rollback_to`.
   - Incremental BLOB I/O: `open_blob(db_name, table, column, rowid, read_write = false)` returning `SqliteBlob` (`bytes`, `read_at`, `read_into`, `write_at`, `reopen`, `is_open`, `close`).
   - Migrations & caching: `user_version`, `set_user_version`, `migrate(migrations: Array[Migration])`, `stmt_cache(capacity)` (`StmtCache`: `prepare_cached`, `len`, `capacity`, `contains`, `evict`, `clear`, `is_closed`, `close`).
   - Configuration, pragmas & maintenance: `pragma_i64`, `pragma_str`, `fts5_available`, `integrity_check`, `vacuum`, `enable_wal`, `journal_mode`, `enable_foreign_keys`, `busy_timeout`, `autocommit`, `is_readonly`, `backup_to`, `last_insert_rowid`, `changes`, `errcode`, `extended_errcode`, `errmsg`, `is_open`, `close`.
   - Custom SQL functions: `register_scalar_fn`, `register_scalar_fn_raw`, `register_aggregate_fn`, `unregister_fn`, and `@[nogc]` `aggregate_context(ctx, n_bytes)` (with `SqlContext`, `SqlArgs`, `SqlValue`).
-- **`SqliteStmt`:** positional and `*_named` bindings (`bind_i64`, `bind_f64`, `bind_bool`, `bind_text`, `bind_blob`, `bind_null`), `param_count`, `param_index`, `clear_bindings`, `step`, `reset`, column accessors (`col_count`, `col_type`, `col_decltype`, `col_name`, `col_i64`, `col_f64`, `col_bool`, `col_text`, `col_blob`, `col_*_opt`, `col_is_null`), `is_valid`, and `finalize`.
-- **`SqlitePool`:** thread-safe WAL connection pool (`SqlitePoolConfig`, `pool_config_default(path)`, `open_pool(cfg)`) with bounded concurrent read-only handles (`acquire_reader`, `release_reader`, `idle_readers`, `open_readers`, `max_readers`, `is_closed`, `close`), serialized write access, and helpers `pool_with_read[T]`, `pool_with_write[T]`, and `pool_with_write_tx[T]`.
+- `SqliteStmt`: positional and `*_named` bindings (`bind_i64`, `bind_f64`, `bind_bool`, `bind_text`, `bind_blob`, `bind_null`), `param_count`, `param_index`, `clear_bindings`, `step`, `reset`, column accessors (`col_count`, `col_type`, `col_decltype`, `col_name`, `col_i64`, `col_f64`, `col_bool`, `col_text`, `col_blob`, `col_blob_opt`, `col_*_opt`, `col_is_null`), `is_valid`, and `finalize`.
+- `SqlitePool`: thread-safe WAL connection pool (`SqlitePoolConfig`, `pool_config_default(path)`, `open_pool(cfg)`) with bounded concurrent read-only handles (`acquire_reader`, `release_reader`, `idle_readers`, `open_readers`, `max_readers`, `is_closed`, `close`), serialized write access, and helpers `pool_with_read[T]`, `pool_with_write[T]`, and `pool_with_write_tx[T]`.
 
 ### Example
 
@@ -268,15 +268,15 @@ end
 
 ### Key APIs
 
-- **File I/O (`hl_nogc_io/io_nogc`):**
+- **File I/O** (`hl_nogc_io/io_nogc`):
   - `NogcFile`: `is_open`, `read_into`, `read_exact`, `write_all`, `seek_set`, `size_bytes`, `flush`, `close`.
   - Whole-file helpers: `read_file_arena(a, path, max_bytes)`, `read_file_heap(path, max_bytes)`, `read_file_into(path, dst)`, `write_file_slice(path, data)`.
   - Streaming lines: `SliceLineReader` (`line_reader(file, scratch)`, `next_line_in_buf`, `next_line(a)`).
-- **IPv4 Sockets (`hl_nogc_io/io_nogc`):**
+- **IPv4 Sockets** (`hl_nogc_io/io_nogc`):
   - `NogcTcpListener`: `is_open`, `local_port`, `set_timeout_ms`, `accept`, `close`.
   - `NogcTcpStream`: `is_open`, `local_port`, `set_timeout_ms`, `send_all`, `recv_some`, `recv_exact`, `recv_until_arena`, `send_frame_u32be`, `recv_frame_u32be_arena`, `close`.
   - `NogcUdpSocket`: `is_open`, `local_port`, `set_timeout_ms`, `send_to_ipv4`, `recv_into`, `close`.
-- **Parsers (`hl_nogc_io/parse_nogc`):**
+- **Parsers** (`hl_nogc_io/parse_nogc`):
   - `ByteScanner`: `from_slice`, `eof`, `remaining`, `peek`, `next_byte`, `skip_ascii_ws`, `eat_byte`, `eat_bytes`, `take_while`, `read_ident`, `read_until_byte`, `next_line`, `split_next`.
   - Protocol & table parsing: `KvPair` (`parse_kv_line`, `strip_hash_comment`), `HttpReqHead` (`parse_http_request_head`, `headers_scanner`, `next_http_header`), `parse_csv_row_into`, and `parse_csv_row_arena`.
   - Arena JSON: `parse_json_arena(a, src)` returning `Ptr[ArenaJson]?` (`ArenaJsonKind`, `is_null`, `as_bool`, `as_i64`, `as_f64`, `as_str_slice`, `arr_get`, `obj_get`).
